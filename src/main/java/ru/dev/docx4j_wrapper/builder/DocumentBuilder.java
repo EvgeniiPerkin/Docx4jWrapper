@@ -34,6 +34,10 @@ public final class DocumentBuilder {
                 sectionApplier, "Docx4jSectionApplier must not be null");
     }
 
+    public ContentBuilder content() {
+        return new ContentBuilder(context);
+    }
+    
     public SectionBuilder section() {
         return new SectionBuilder(this);
     }
