@@ -1,0 +1,71 @@
+package ru.dev.docx4j_wrapper.adapter.docx4j;
+
+import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.settings.MarginSettings;
+import ru.dev.docx4j_wrapper.settings.PageSettings;
+import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.enums.Orientation;
+
+import java.math.BigInteger;
+import java.util.Objects;
+
+import org.docx4j.jaxb.Context;
+import org.docx4j.wml.Body;
+import org.docx4j.wml.ObjectFactory;
+import org.docx4j.wml.STPageOrientation;
+import org.docx4j.wml.SectPr;
+import org.docx4j.wml.SectPr.PgMar;
+import org.docx4j.wml.SectPr.PgSz;
+
+public class Docx4jPageLayoutApplier implements PageLayoutApplier {
+    
+    public Docx4jPageLayoutApplier() { }
+
+    @Override
+    public void apply(PageSettings settings, DocumentContext context) {
+    
+        Objects.requireNonNull(settings, "PageSettings must not be null");
+        Objects.requireNonNull(context, "DocumentContext must not be null");
+        Objects.requireNonNull(settings.getPageSize(), "PageSizeSettings must not be null");
+        Objects.requireNonNull(settings.getMargins(), "MarginSettings must not be null");
+        Objects.requireNonNull(settings.getOrientation(), "Orientation must not be null");
+    
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        SectPr sectPr = getOrCreateSectPr(context, factory);
+
+        PageSizeSettings size = settings.getPageSize();
+        PgSz pgSz = factory.createSectPrPgSz();
+        pgSz.setW(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(size.getWidth())));
+        pgSz.setH(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(size.getHeight())));
+        pgSz.setOrient(settings.getOrientation() == Orientation.LANDSCAPE
+            ? STPageOrientation.LANDSCAPE
+            : STPageOrientation.PORTRAIT
+        );
+        sectPr.setPgSz(pgSz);
+
+        MarginSettings margins = settings.getMargins();
+
+        PgMar pgMar = factory.createSectPrPgMar();
+        pgMar.setTop(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getTop())));
+        pgMar.setBottom(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getBottom())));
+        pgMar.setLeft(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getLeft())));
+        pgMar.setRight(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getRight())));
+        sectPr.setPgMar(pgMar);
+    }
+
+    private SectPr getOrCreateSectPr(
+            DocumentContext context,
+            ObjectFactory factory) {
+
+        Body body = context.getMainDocumentPart()
+                .getJaxbElement()
+                .getBody();
+
+        if (body.getSectPr() == null) {
+            body.setSectPr(factory.createSectPr());
+        }
+
+        return body.getSectPr();
+    }
+}
