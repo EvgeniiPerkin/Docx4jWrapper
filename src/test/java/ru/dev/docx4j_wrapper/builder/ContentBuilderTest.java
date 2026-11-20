@@ -1,0 +1,521 @@
+package ru.dev.docx4j_wrapper.builder;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.OutputStream;
+import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import jakarta.xml.bind.JAXBElement;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.wml.Body;
+import org.docx4j.wml.Jc;
+import org.docx4j.wml.JcEnumeration;
+import org.docx4j.wml.P;
+import org.docx4j.wml.PPr;
+import org.docx4j.wml.R;
+import org.docx4j.wml.RPr;
+import org.docx4j.wml.SectPr;
+import org.docx4j.wml.Text;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.core.DocumentFactory;
+import ru.dev.docx4j_wrapper.settings.PageSettings;
+import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.enums.Orientation;
+import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
+
+@DisplayName("ContentBuilder интеграционные тесты")
+class ContentBuilderTest {
+
+    private static final Path OUTPUT_DIR = Path.of("target", "classes");
+
+    private DocumentContext context;
+    private DocumentBuilder builder;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        context = DocumentFactory.create();
+        builder = new DocumentBuilder(context);
+    }
+
+    // =====================================================================
+    // 1. Один параграф
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Один параграф")
+    class SingleParagraph {
+
+        @Test
+        @DisplayName("Добавление одного параграфа через document.content().add(...)")
+        void addSingleParagraph() {
+            ParagraphContent paragraph = new ParagraphBuilder()
+                    .text("Привет, мир!")
+                    .build();
+
+            builder.content().add(paragraph);
+
+            Body body = context.getMainDocumentPart()
+                    .getJaxbElement().getBody();
+            List<Object> content = body.getContent();
+
+            assertTrue(!content.isEmpty(), "Body should not be empty");
+
+            // Ищем наш параграф
+            P found = findParagraphByText(content, "Привет, мир!");
+            assertNotNull(found, "Paragraph with text should be found in body");
+        }
+    }
+
+    // =====================================================================
+    // 2. Несколько параграфов и порядок
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Несколько параграфов")
+    class MultipleParagraphs {
+
+        @Test
+        @DisplayName("Порядок параграфов сохраняется в Body")
+        void paragraphOrder_preserved() {
+            builder.content()
+                    .add(new ParagraphBuilder().text("Первый").build())
+                    .add(new ParagraphBuilder().text("Второй").build())
+                    .add(new ParagraphBuilder().text("Третий").build());
+
+            Body body = context.getMainDocumentPart()
+                    .getJaxbElement().getBody();
+            List<Object> content = body.getContent();
+
+            int firstIdx = findParagraphIndex(content, "Первый");
+            int secondIdx = findParagraphIndex(content, "Второй");
+            int thirdIdx = findParagraphIndex(content, "Третий");
+
+            assertTrue(firstIdx >= 0, "First paragraph should be found");
+            assertTrue(secondIdx >= 0, "Second paragraph should be found");
+            assertTrue(thirdIdx >= 0, "Third paragraph should be found");
+            assertTrue(firstIdx < secondIdx,
+                    "First paragraph should come before second");
+            assertTrue(secondIdx < thirdIdx,
+                    "Second paragraph should come before third");
+        }
+    }
+
+    // =====================================================================
+    // 3. Параграф с форматированием
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Параграф с форматированием")
+    class FormattedParagraph {
+
+        @Test
+        @DisplayName("Форматирование сохраняется в Body")
+        void formatting_preserved() {
+            ParagraphContent paragraph = new ParagraphBuilder()
+                    .alignment(ParagraphAlignment.CENTER)
+                    .text("Центр", new StyleBuilder()
+                            .fontSize(14)
+                            .bold()
+                            .build())
+                    .build();
+
+            builder.content().add(paragraph);
+
+            Body body = context.getMainDocumentPart()
+                    .getJaxbElement().getBody();
+            P found = findParagraphByText(body.getContent(), "Центр");
+
+            assertNotNull(found, "Formatted paragraph should be found");
+
+            // Проверка выравнивания
+            PPr pPr = found.getPPr();
+            assertNotNull(pPr, "PPr should be set");
+            Jc jc = pPr.getJc();
+            assertNotNull(jc, "Jc should be set");
+            assertEquals(JcEnumeration.CENTER, jc.getVal());
+
+            // Проверка стиля текста
+            R run = (R) found.getContent().get(0);
+            RPr rPr = run.getRPr();
+            assertNotNull(rPr, "RPr should be set");
+            assertNotNull(rPr.getSz(), "Font size should be set");
+            assertEquals(BigInteger.valueOf(28), rPr.getSz().getVal());
+            assertNotNull(rPr.getB(), "Bold should be set");
+            assertTrue(rPr.getB().isVal());
+        }
+    }
+
+    // =====================================================================
+    // 4. DOCX save → reload → проверка содержимого
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Save / Reload")
+    class SaveReload {
+
+        @Test
+        @DisplayName("Содержимое сохраняется и восстанавливается")
+        void saveAndReload_contentPreserved() throws Exception {
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .text("Первый абзац")
+                            .build())
+                    .add(new ParagraphBuilder()
+                            .alignment(ParagraphAlignment.RIGHT)
+                            .text("Второй абзац")
+                            .build());
+
+            Path docxFile = saveDocument("content-save-reload.docx");
+            Body reloadedBody = reload(docxFile);
+
+            // Проверка содержимого после перезагрузки
+            P first = findParagraphByText(reloadedBody.getContent(), "Первый абзац");
+            P second = findParagraphByText(reloadedBody.getContent(), "Второй абзац");
+
+            assertNotNull(first, "First paragraph should survive save/reload");
+            assertNotNull(second, "Second paragraph should survive save/reload");
+
+            // Проверка выравнивания после перезагрузки
+            Jc jc = second.getPPr().getJc();
+            assertNotNull(jc, "Jc should survive save/reload");
+            assertEquals(JcEnumeration.RIGHT, jc.getVal());
+        }
+    }
+
+    // =====================================================================
+    // 5. Содержимое после первой секции
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Содержимое после секции")
+    class ContentAfterSection {
+
+        @Test
+        @DisplayName("Содержимое добавляется после первой секции")
+        void contentAfterFirstSection() throws Exception {
+            // Создаём первую секцию
+            builder.section()
+                    .id("section-1")
+                    .name("Первая")
+                    .pageSettings(pageSettings(
+                            Orientation.PORTRAIT, 21.0, 29.7,
+                            2.0, 2.0, 2.0, 2.0))
+                    .apply();
+
+            // Добавляем содержимое
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .text("Текст после секции 1")
+                            .build());
+
+            Body body = context.getMainDocumentPart()
+                    .getJaxbElement().getBody();
+            List<Object> content = body.getContent();
+
+            // Ищем наш текст
+            P found = findParagraphByText(content, "Текст после секции 1");
+            assertNotNull(found, "Content should be added after first section");
+
+            // Проверяем, что текст находится ДО секционного разрыва
+            // (секционный разрыв — последний P с PPr/SectPr)
+            int textIdx = content.indexOf(found);
+            int sectionBreakIdx = findSectionBreakIndex(content);
+
+            if (sectionBreakIdx >= 0) {
+                assertTrue(textIdx < sectionBreakIdx,
+                        "Content should be before the section break paragraph");
+            }
+        }
+    }
+
+    // =====================================================================
+    // 6. Секция 1 → текст → секция 2 → текст
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Секции с содержимым")
+    class SectionsWithContent {
+
+        @Test
+        @DisplayName("Секционный разрыв и порядок содержимого")
+        void sectionBreak_andContentOrder() throws Exception {
+            // Секция 1
+            builder.section()
+                    .id("section-1")
+                    .name("Первая")
+                    .pageSettings(pageSettings(
+                            Orientation.PORTRAIT, 21.0, 29.7,
+                            2.0, 2.0, 2.0, 2.0))
+                    .apply();
+
+            // Текст для секции 1
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .text("Текст секции 1")
+                            .build());
+
+            // Секция 2
+            builder.section()
+                    .id("section-2")
+                    .name("Вторая")
+                    .sectionBreak(SectionBreak.NEXT_PAGE)
+                    .pageSettings(pageSettings(
+                            Orientation.LANDSCAPE, 29.7, 21.0,
+                            1.0, 1.0, 1.0, 1.0))
+                    .apply();
+
+            // Текст для секции 2
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .text("Текст секции 2")
+                            .build());
+
+            Body body = context.getMainDocumentPart()
+                    .getJaxbElement().getBody();
+            List<Object> content = body.getContent();
+
+            // Находим позиции
+            int text1Idx = findParagraphIndex(content, "Текст секции 1");
+            int text2Idx = findParagraphIndex(content, "Текст секции 2");
+
+            assertTrue(text1Idx >= 0, "Text of section 1 should be found");
+            assertTrue(text2Idx >= 0, "Text of section 2 should be found");
+            assertTrue(text1Idx < text2Idx,
+                    "Text of section 1 should come before text of section 2");
+
+            // Секционный разрыв должен существовать и содержать SectPr
+            int sectionBreakIdx = findSectionBreakIndex(content);
+            assertTrue(sectionBreakIdx >= 0,
+                    "Section break paragraph should exist");
+
+            P sectionBreakPara = (P) content.get(sectionBreakIdx);
+            PPr pPr = sectionBreakPara.getPPr();
+            assertNotNull(pPr, "Section break should have PPr");
+            assertNotNull(pPr.getSectPr(),
+                    "Section break PPr should contain SectPr");
+
+            // Оба текста должны быть до секционного разрыва
+            assertTrue(text1Idx < sectionBreakIdx,
+                    "Text of section 1 should be before section break");
+            assertTrue(text2Idx < sectionBreakIdx,
+                    "Text of section 2 should be before section break");
+        }
+
+        @Test
+        @DisplayName("Полный сценарий: секции + текст, save/reload")
+        void fullScenario_sectionsAndContent_saveReload() throws Exception {
+            // Секция 1
+            builder.section()
+                    .id("section-1")
+                    .name("Титул")
+                    .pageSettings(pageSettings(
+                            Orientation.PORTRAIT, 21.0, 29.7,
+                            2.0, 2.0, 2.0, 2.0))
+                    .apply();
+
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .alignment(ParagraphAlignment.CENTER)
+                            .text("Заголовок", new StyleBuilder()
+                                    .fontSize(16)
+                                    .bold()
+                                    .build())
+                            .build());
+
+            // Секция 2
+            builder.section()
+                    .id("section-2")
+                    .name("Основная")
+                    .sectionBreak(SectionBreak.NEXT_PAGE)
+                    .pageSettings(pageSettings(
+                            Orientation.LANDSCAPE, 29.7, 21.0,
+                            1.0, 1.0, 1.0, 1.0))
+                    .apply();
+
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .text("Основной текст")
+                            .build());
+
+            // Save / Reload
+            Path docxFile = saveDocument("sections-content-full.docx");
+            Body reloadedBody = reload(docxFile);
+            List<Object> content = reloadedBody.getContent();
+
+            // Проверяем порядок после перезагрузки
+            int titleIdx = findParagraphIndex(content, "Заголовок");
+            int bodyTextIdx = findParagraphIndex(content, "Основной текст");
+
+            assertTrue(titleIdx >= 0, "Title should survive save/reload");
+            assertTrue(bodyTextIdx >= 0, "Body text should survive save/reload");
+            assertTrue(titleIdx < bodyTextIdx,
+                    "Title should come before body text after reload");
+
+            // Секционный разрыв должен существовать
+            int sectionBreakIdx = findSectionBreakIndex(content);
+            assertTrue(sectionBreakIdx >= 0,
+                    "Section break should survive save/reload");
+
+            // Оба текста должны быть до секционного разрыва
+            assertTrue(titleIdx < sectionBreakIdx,
+                    "Title should be before section break after reload");
+            assertTrue(bodyTextIdx < sectionBreakIdx,
+                    "Body text should be before section break after reload");
+
+            // Проверяем форматирование заголовка
+            P titlePara = (P) content.get(titleIdx);
+            Jc jc = titlePara.getPPr().getJc();
+            assertNotNull(jc, "Title alignment should survive save/reload");
+            assertEquals(JcEnumeration.CENTER, jc.getVal());
+
+            R run = (R) titlePara.getContent().get(0);
+            RPr rPr = run.getRPr();
+            assertNotNull(rPr.getSz(), "Font size should survive save/reload");
+            assertEquals(BigInteger.valueOf(32), rPr.getSz().getVal()); // 16pt = 32 half-points
+        }
+    }
+
+    // =====================================================================
+    // Helpers
+    // =====================================================================
+
+    private PageSettings pageSettings(
+            Orientation orientation,
+            double widthCm,
+            double heightCm,
+            double topCm,
+            double bottomCm,
+            double leftCm,
+            double rightCm) {
+
+        return new PageSettings(
+                PageFormat.A4,
+                orientation,
+                new PageSizeSettings(PageFormat.A4, widthCm, heightCm),
+                new ru.dev.docx4j_wrapper.settings.MarginSettings(
+                        topCm, bottomCm, leftCm, rightCm, false),
+                null, // gutter
+                null, // headerFooter
+                null, // border
+                null  // verticalAlignment
+        );
+    }
+
+    private Path saveDocument(String fileName) throws Exception {
+        Files.createDirectories(OUTPUT_DIR);
+        Path docxFile = OUTPUT_DIR.resolve(fileName);
+        try (OutputStream out = Files.newOutputStream(docxFile)) {
+            context.getWordPackage().save(out);
+        }
+        System.out.println("[DOCX saved] " + docxFile.toAbsolutePath());
+        return docxFile;
+    }
+
+    private Body reload(Path docxFile) throws Exception {
+        WordprocessingMLPackage reloadedPackage =
+                WordprocessingMLPackage.load(docxFile.toFile());
+        return DocumentFactory.from(reloadedPackage)
+                .getMainDocumentPart()
+                .getJaxbElement()
+                .getBody();
+    }
+
+    /**
+     * Находит индекс абзаца с указанным текстом.
+     * Обрабатывает как прямые Text, так и JAXBElement-обёртки (после save/reload).
+     * Возвращает -1, если не найден.
+     */
+    private int findParagraphIndex(List<Object> content, String text) {
+        for (int i = 0; i < content.size(); i++) {
+            Object element = content.get(i);
+            if (element instanceof P) {
+                P p = (P) element;
+                for (Object child : p.getContent()) {
+                    if (child instanceof R) {
+                        R r = (R) child;
+                        for (Object rChild : r.getContent()) {
+                            Text t = extractText(rChild);
+                            if (t != null && text.equals(t.getValue())) {
+                                return i;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Извлекает Text из элемента (прямой Text или JAXBElement).
+     */
+    private Text extractText(Object element) {
+        if (element instanceof Text) {
+            return (Text) element;
+        }
+        if (element instanceof JAXBElement) {
+            Object val = ((JAXBElement<?>) element).getValue();
+            if (val instanceof Text) {
+                return (Text) val;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Возвращает объект P с указанным текстом или null.
+     */
+    private P findParagraphByText(List<Object> content, String text) {
+        int idx = findParagraphIndex(content, text);
+        return idx >= 0 ? (P) content.get(idx) : null;
+    }
+
+    /**
+     * Находит индекс абзаца-разрыва секции (P с PPr/SectPr) между fromIdx и toIdx.
+     * Возвращает -1, если не найден.
+     */
+    private int findSectionBreakBetween(List<Object> content, int fromIdx, int toIdx) {
+        int start = Math.min(fromIdx, toIdx);
+        int end = Math.max(fromIdx, toIdx);
+        for (int i = start; i <= end; i++) {
+            Object element = content.get(i);
+            if (element instanceof P) {
+                P p = (P) element;
+                if (p.getPPr() != null && p.getPPr().getSectPr() != null) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Находит индекс последнего абзаца-разрыва секции (P с PPr/SectPr).
+     * Возвращает -1, если не найден.
+     */
+    private int findSectionBreakIndex(List<Object> content) {
+        for (int i = content.size() - 1; i >= 0; i--) {
+            Object element = content.get(i);
+            if (element instanceof P) {
+                P p = (P) element;
+                if (p.getPPr() != null && p.getPPr().getSectPr() != null) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+}
