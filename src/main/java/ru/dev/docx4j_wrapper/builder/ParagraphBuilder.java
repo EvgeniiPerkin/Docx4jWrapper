@@ -1,79 +1,75 @@
 package ru.dev.docx4j_wrapper.builder;
 
 import java.math.BigInteger;
-
-import org.docx4j.jaxb.Context;
-
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
-import org.docx4j.wml.ObjectFactory;
-import org.docx4j.wml.BooleanDefaultTrue;
-import org.docx4j.wml.Jc;
-import org.docx4j.wml.JcEnumeration;
-import org.docx4j.wml.P;
-import org.docx4j.wml.PPr;
-import org.docx4j.wml.PPrBase;
-import org.docx4j.wml.R;
-import org.docx4j.wml.RPr;
-import org.docx4j.wml.Text;
+import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.content.TextRun;
+import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
+import ru.dev.docx4j_wrapper.settings.TextStyle;
+import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
+/*
+    Пример использования:
+    ParagraphContent paragraph = new ParagraphBuilder()
+        .alignment(ParagraphAlignment.CENTER)
+        .spacing(BigInteger.ZERO, BigInteger.valueOf(200))
+        .text("Обычный текст ")
+        .text(
+            "жирный текст",
+            new StyleBuilder()
+                .fontSize(14)
+                .bold()
+                .build()
+        )
+        .text(
+            " курсивный текст",
+            new StyleBuilder()
+                .italic()
+                .color("0000FF")
+                .build()
+        )
+        .build();
+*/
 public final class ParagraphBuilder {
     
-    private final ObjectFactory factory;
-    private final P paragraph;
+    private final List<TextRun> runs = new ArrayList<>();
 
-    public ParagraphBuilder() {
-        this.factory = Context.getWmlObjectFactory();
-        this.paragraph = factory.createP();
-    }
+    private ParagraphAlignment alignment;
+    private BigInteger leftIndent;
+    private BigInteger rightIndent;
+    private BigInteger firstLineIndent;
+    private BigInteger spacingBefore;
+    private BigInteger spacingAfter;
+    private Boolean keepNext;
 
     /**
-     * Добавляет текст в абзац.
+     * Добавляет текст без индивидуального форматирования.
      */
     public ParagraphBuilder text(String text) {
         return text(text, null);
     }
 
     /**
-     * Добавляет текст с настройками форматирования.
+     * Добавляет текст с индивидуальным форматированием.
      */
-    public ParagraphBuilder text(String text, RPr runProperties) {
-        Objects.requireNonNull(text, "text");
-
-        R run = factory.createR();
-
-        if (runProperties != null) {
-            run.setRPr(runProperties);
-        }
-
-        Text textElement = factory.createText();
-        textElement.setValue(text);
-
-        // Сохраняем пробелы в начале и конце строки.
-        textElement.setSpace("preserve");
-
-        run.getContent().add(textElement);
-        paragraph.getContent().add(run);
+    public ParagraphBuilder text(String text, TextStyle style) {
+        runs.add(new TextRun(
+                Objects.requireNonNull(text, "Text must not be null"),
+                style));
 
         return this;
     }
 
-    /**
-     * Устанавливает выравнивание абзаца.
-     */
-    public ParagraphBuilder alignment(JcEnumeration alignment) {
-        PPr pPr = getOrCreatePPr();
-
-        Jc jc = factory.createJc();
-        jc.setVal(alignment);
-
-        pPr.setJc(jc);
-
+    public ParagraphBuilder alignment(ParagraphAlignment alignment) {
+        this.alignment = Objects.requireNonNull(
+                alignment, "Alignment must not be null");
         return this;
     }
 
     /**
-     * Устанавливает отступы абзаца.
      * Значения задаются в twips (1/20 пункта).
      */
     public ParagraphBuilder indentation(
@@ -81,64 +77,45 @@ public final class ParagraphBuilder {
             BigInteger right,
             BigInteger firstLine) {
 
-        PPr pPr = getOrCreatePPr();
-
-        PPrBase.Ind ind = factory.createPPrBaseInd();
-        ind.setLeft(left);
-        ind.setRight(right);
-        ind.setFirstLine(firstLine);
-
-        pPr.setInd(ind);
+        this.leftIndent = left;
+        this.rightIndent = right;
+        this.firstLineIndent = firstLine;
 
         return this;
     }
 
     /**
-     * Устанавливает интервал до и после абзаца.
      * Значения задаются в twips.
      */
     public ParagraphBuilder spacing(
             BigInteger before,
             BigInteger after) {
 
-        PPr pPr = getOrCreatePPr();
-
-        PPrBase.Spacing spacing = factory.createPPrBaseSpacing();
-        spacing.setBefore(before);
-        spacing.setAfter(after);
-
-        pPr.setSpacing(spacing);
+        this.spacingBefore = before;
+        this.spacingAfter = after;
 
         return this;
     }
 
-    /**
-     * Добавляет пустую строку в конце абзаца.
-     */
     public ParagraphBuilder keepNext(boolean value) {
-        PPr pPr = getOrCreatePPr();
-
-        BooleanDefaultTrue keepNext =
-                factory.createBooleanDefaultTrue();
-
-        keepNext.setVal(value);
-        pPr.setKeepNext(keepNext);
-
+        this.keepNext = value;
         return this;
     }
 
     /**
-     * Возвращает готовый абзац.
+     * Создаёт независимую модель абзаца.
      */
-    public P build() {
-        return paragraph;
-    }
+    public ParagraphContent build() {
+        ParagraphSettings settings = new ParagraphSettings(
+            alignment,
+            leftIndent,
+            rightIndent,
+            firstLineIndent,
+            spacingBefore,
+            spacingAfter,
+            keepNext
+        );
 
-    private PPr getOrCreatePPr() {
-        if (paragraph.getPPr() == null) {
-            paragraph.setPPr(factory.createPPr());
-        }
-
-        return paragraph.getPPr();
+        return new ParagraphContent(runs, settings);
     }
 }
