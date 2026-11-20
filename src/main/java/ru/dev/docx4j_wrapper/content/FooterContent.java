@@ -7,4 +7,12 @@ import java.util.List;
  */
 public class FooterContent {
     private final List<ContentBlock> blocks;
+
+    public FooterContent(List<ContentBlock> blocks) {
+        this.blocks = blocks;
+    }
+
+    public List<ContentBlock> getBlocks() {
+        return blocks;
+    }
 }
