@@ -25,6 +25,11 @@ public final class TableBuilder {
     }
 
     public TableBuilder width(double width) {
+        if (width <= 0 || width > 100) {
+            throw new IllegalArgumentException(
+                "Table width must be greater than 0 and at most 100");
+        }
+
         this.width = width;
         return this;
     }
@@ -59,6 +64,15 @@ public final class TableBuilder {
             if (Math.abs(totalWidth - 100.0) > 0.001) {
                 throw new IllegalStateException(
                         "Total column width must equal 100%");
+            }
+        }
+
+        if (!columns.isEmpty()) {
+            for (TableRowContent row : rows) {
+                if (row.getCells().size() != columns.size()) {
+                    throw new IllegalStateException(
+                            "Number of cells must match number of configured columns");
+                }
             }
         }
 
