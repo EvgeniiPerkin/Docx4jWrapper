@@ -6,10 +6,17 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
+import ru.dev.docx4j_wrapper.settings.TableSettings;
+import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 public final class TableBuilder {
+    private Double width;
+    private TableAlignment alignment;
+    private Boolean borders;
 
     private final List<TableRowContent> rows = new ArrayList<>();
+    private final List<TableColumnSettings> columns = new ArrayList<>();
 
     public TableBuilder add(TableRowContent row) {
         Objects.requireNonNull(row, "TableRowContent must not be null");
@@ -17,7 +24,50 @@ public final class TableBuilder {
         return this;
     }
 
+    public TableBuilder width(double width) {
+        this.width = width;
+        return this;
+    }
+
+    public TableBuilder alignment(TableAlignment alignment) {
+        this.alignment = Objects.requireNonNull(
+            alignment, "TableAlignment must not be null");
+        return this;
+    }
+
+    public TableBuilder borders(boolean borders) {
+        this.borders = borders;
+        return this;
+    }
+
+    public TableBuilder column(double width) {
+        if (width <= 0 || width > 100) {
+            throw new IllegalArgumentException(
+                "Column width must be greater than 0 and at most 100");
+        }
+
+        columns.add(new TableColumnSettings(width));
+        return this;
+    }
+
     public TableContent build() {
-        return new TableContent(rows);
+        if (!columns.isEmpty()) {
+            double totalWidth = columns.stream()
+                    .mapToDouble(TableColumnSettings::getWidth)
+                    .sum();
+
+            if (Math.abs(totalWidth - 100.0) > 0.001) {
+                throw new IllegalStateException(
+                        "Total column width must equal 100%");
+            }
+        }
+
+        TableSettings settings = new TableSettings(
+                width,
+                alignment,
+                borders
+        );
+
+        return new TableContent(rows, settings, columns);
     }
 }
