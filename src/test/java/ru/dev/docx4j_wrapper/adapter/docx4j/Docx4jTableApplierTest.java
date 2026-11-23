@@ -4,8 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.math.BigInteger;
+import java.util.List;
+
+import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
+import org.docx4j.wml.STBorder;
 import org.docx4j.wml.Tbl;
+import org.docx4j.wml.TblBorders;
+import org.docx4j.wml.TblGrid;
+import org.docx4j.wml.TblGridCol;
+import org.docx4j.wml.TblPr;
+import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Tr;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +29,7 @@ import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 @DisplayName("Docx4jTableApplier")
 class Docx4jTableApplierTest {
@@ -78,5 +89,135 @@ class Docx4jTableApplierTest {
         assertNotNull(cell);
         assertEquals(1, cell.getContent().size());
         assertInstanceOf(P.class, cell.getContent().get(0));
+    }
+
+    @Test
+    void shouldApplyTableWidth() {
+        TableContent tableContent = new TableBuilder()
+                .width(80.0)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(tableContent);
+
+        assertNotNull(table.getTblPr());
+        assertNotNull(table.getTblPr().getTblW());
+
+        TblWidth width = table.getTblPr().getTblW();
+
+        assertEquals("pct", width.getType());
+        assertEquals(BigInteger.valueOf(4000), width.getW());
+    }
+
+    @Test
+    void shouldApplyLeftAlignment() {
+        assertTableAlignment(TableAlignment.LEFT, JcEnumeration.LEFT);
+    }
+
+    @Test
+    void shouldApplyCenterAlignment() {
+        assertTableAlignment(TableAlignment.CENTER, JcEnumeration.CENTER);
+    }
+
+    @Test
+    void shouldApplyRightAlignment() {
+        assertTableAlignment(TableAlignment.RIGHT, JcEnumeration.RIGHT);
+    }
+
+    @Test
+    void shouldApplyBordersWhenEnabled() {
+        TableContent content = new TableBuilder()
+            .borders(true)
+            .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(table.getTblPr());
+        assertNotNull(table.getTblPr().getTblBorders());
+
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals(STBorder.SINGLE, borders.getTop().getVal());
+        assertEquals(STBorder.SINGLE, borders.getBottom().getVal());
+        assertEquals(STBorder.SINGLE, borders.getLeft().getVal());
+        assertEquals(STBorder.SINGLE, borders.getRight().getVal());
+        assertEquals(STBorder.SINGLE, borders.getInsideH().getVal());
+        assertEquals(STBorder.SINGLE, borders.getInsideV().getVal());
+    }
+    
+    @Test
+    void shouldDisableBordersWhenFalse() {
+        TableContent content = new TableBuilder()
+                .borders(false)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertNotNull(borders);
+        assertEquals(STBorder.NONE, borders.getTop().getVal());
+        assertEquals(STBorder.NONE, borders.getBottom().getVal());
+        assertEquals(STBorder.NONE, borders.getLeft().getVal());
+        assertEquals(STBorder.NONE, borders.getRight().getVal());
+    }
+
+    @Test
+    void shouldApplyAllTableSettingsTogether() {
+        TableContent content = new TableBuilder()
+            .width(80.0)
+            .alignment(TableAlignment.CENTER)
+            .borders(true)
+            .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        TblPr properties = table.getTblPr();
+
+        // Ширина
+        assertEquals("pct", properties.getTblW().getType());
+        assertEquals(BigInteger.valueOf(4000), properties.getTblW().getW());
+
+        // Выравнивание
+        assertEquals(
+                JcEnumeration.CENTER,
+                properties.getJc().getVal()
+        );
+
+        // Границы
+        TblBorders borders = properties.getTblBorders();
+
+        assertEquals(STBorder.SINGLE, borders.getTop().getVal());
+        assertEquals(STBorder.SINGLE, borders.getInsideH().getVal());
+    }
+
+    @Test
+    void shouldApplyColumnsToTblGrid() {
+        TableContent content = new TableBuilder()
+                .column(30.0)
+                .column(70.0)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(table.getTblGrid());
+        List<TblGridCol> gridCols = table.getTblGrid().getGridCol();
+        assertEquals(2, gridCols.size());
+
+        assertEquals(BigInteger.valueOf(3000), gridCols.get(0).getW());
+        assertEquals(BigInteger.valueOf(7000), gridCols.get(1).getW());
+    }
+
+    private void assertTableAlignment(
+            TableAlignment alignment,
+            JcEnumeration expected) {
+        TableContent content = new TableBuilder()
+                .alignment(alignment)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(table.getTblPr());
+        assertNotNull(table.getTblPr().getJc());
+        assertEquals(expected, table.getTblPr().getJc().getVal());
     }
 }

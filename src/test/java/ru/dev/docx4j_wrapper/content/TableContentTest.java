@@ -10,6 +10,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
+
 /**
  * Тесты моделей таблицы: TableContent, TableRowContent, TableCellContent.
  *
@@ -70,6 +72,49 @@ class TableContentTest {
 
             assertThrows(UnsupportedOperationException.class,
                     () -> table.getRows().add(createRow()));
+        }
+
+        @Test
+        @DisplayName("Сохраняет настройки столбцов")
+        void constructor_storesColumnSettings() {
+            List<TableColumnSettings> columns = List.of(
+                    new TableColumnSettings(30.0),
+                    new TableColumnSettings(70.0));
+
+            TableContent table = new TableContent(
+                    List.of(createRow()), null, columns);
+
+            assertEquals(2, table.getColumns().size());
+            assertEquals(30.0, table.getColumns().get(0).getWidth());
+            assertEquals(70.0, table.getColumns().get(1).getWidth());
+        }
+
+        @Test
+        @DisplayName("Защищает список столбцов от изменений исходной коллекции")
+        void originalColumnsListModification_doesNotAffectModel() {
+            List<TableColumnSettings> columns = new ArrayList<>();
+            columns.add(new TableColumnSettings(30.0));
+
+            TableContent table = new TableContent(
+                    List.of(createRow()), null, columns);
+
+            // Меняем исходный список после создания модели
+            columns.add(new TableColumnSettings(70.0));
+
+            assertEquals(1, table.getColumns().size(),
+                    "Модель не должна зависеть от исходного списка столбцов");
+        }
+
+        @Test
+        @DisplayName("Через геттер нельзя изменить список столбцов")
+        void columnsGetter_returnsUnmodifiableList() {
+            TableContent table = new TableContent(
+                    List.of(createRow()), null,
+                    List.of(new TableColumnSettings(30.0)));
+
+            assertThrows(UnsupportedOperationException.class,
+                    () -> table.getColumns()
+                            .add(new TableColumnSettings(70.0)));
         }
     }
 

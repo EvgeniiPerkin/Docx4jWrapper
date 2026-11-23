@@ -1,0 +1,51 @@
+package ru.dev.docx4j_wrapper.settings;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
+
+@DisplayName("TableSettings тесты")
+public class TableSettingsTest {
+    @Test
+    @DisplayName("Сохраняет переданные настройки")
+    void shouldStoreSettings() {
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true
+        );
+
+        assertEquals(100.0, settings.getWidth());
+        assertEquals(TableAlignment.CENTER, settings.getAlignment());
+        assertEquals(true, settings.getBorders());
+    }
+
+    @Test
+    @DisplayName("Допускает null для необязательных настроек")
+    void shouldAllowNullSettings() {
+        TableSettings settings = new TableSettings(
+                null,
+                null,
+                null
+        );
+
+        assertNull(settings.getWidth());
+        assertNull(settings.getAlignment());
+        assertNull(settings.getBorders());
+    }
+
+    @Test
+    @DisplayName("Сохраняет явно отключённые границы")
+    void shouldPreserveDisabledBorders() {
+        TableSettings settings = new TableSettings(
+                80.0,
+                TableAlignment.LEFT,
+                false
+        );
+
+        assertEquals(false, settings.getBorders());
+    }
+}
