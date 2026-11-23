@@ -90,7 +90,12 @@ public final class Docx4jTableApplier {
         applyColumns(table, tableContent.getColumns());
 
         for (TableRowContent rowContent : tableContent.getRows()) {
-            table.getContent().add(apply(rowContent));
+            if (tableContent.getColumns().isEmpty()) {
+                table.getContent().add(apply(rowContent));
+            } else {
+                table.getContent().add(
+                    apply(rowContent, tableContent.getColumns()));
+            }
         }
 
         return table;
@@ -164,31 +169,31 @@ public final class Docx4jTableApplier {
 
         TblBorders tblBorders = factory.createTblBorders();
 
-        if (borders) {
-            CTBorder border = factory.createCTBorder();
+        tblBorders.setTop(createBorder(factory, borders));
+        tblBorders.setBottom(createBorder(factory, borders));
+        tblBorders.setLeft(createBorder(factory, borders));
+        tblBorders.setRight(createBorder(factory, borders));
+        tblBorders.setInsideH(createBorder(factory, borders));
+        tblBorders.setInsideV(createBorder(factory, borders));
+
+        tblPr.setTblBorders(tblBorders);
+    }
+
+    private CTBorder createBorder(
+            ObjectFactory factory,
+            boolean enabled) {
+
+        CTBorder border = factory.createCTBorder();
+
+        if (enabled) {
             border.setVal(STBorder.SINGLE);
             border.setSz(BigInteger.valueOf(4));
             border.setColor("000000");
-
-            tblBorders.setTop(border);
-            tblBorders.setBottom(border);
-            tblBorders.setLeft(border);
-            tblBorders.setRight(border);
-            tblBorders.setInsideH(border);
-            tblBorders.setInsideV(border);
         } else {
-            CTBorder border = factory.createCTBorder();
             border.setVal(STBorder.NONE);
-
-            tblBorders.setTop(border);
-            tblBorders.setBottom(border);
-            tblBorders.setLeft(border);
-            tblBorders.setRight(border);
-            tblBorders.setInsideH(border);
-            tblBorders.setInsideV(border);
         }
 
-        tblPr.setTblBorders(tblBorders);
+        return border;
     }
     
     private void applyColumns(
@@ -232,5 +237,29 @@ public final class Docx4jTableApplier {
         tcWidth.setW(BigInteger.valueOf(Math.round(width * 50)));
 
         tcPr.setTcW(tcWidth);
+    }
+
+    private Tr apply(
+            TableRowContent rowContent,
+            List<TableColumnSettings> columns) {
+
+        Objects.requireNonNull(rowContent, "TableRowContent must not be null");
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+        Tr row = factory.createTr();
+
+        List<TableCellContent> cells = rowContent.getCells();
+
+        for (int i = 0; i < cells.size(); i++) {
+            Tc cell = apply(cells.get(i));
+
+            if (i < columns.size()) {
+                applyCellWidth(cell, columns.get(i).getWidth());
+            }
+
+            row.getContent().add(cell);
+        }
+
+        return row;
     }
 }
