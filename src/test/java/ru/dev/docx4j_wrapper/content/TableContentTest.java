@@ -1,6 +1,7 @@
 package ru.dev.docx4j_wrapper.content;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 
 /**
  * Тесты моделей таблицы: TableContent, TableRowContent, TableCellContent.
@@ -218,6 +220,41 @@ class TableContentTest {
 
             assertThrows(UnsupportedOperationException.class,
                     () -> cell.getContent().add(createContentBlock()));
+        }
+
+        @Test
+        @DisplayName("Сохраняет вертикальное выравнивание")
+        void shouldStoreVerticalAlignment() {
+            TableCellContent cell = new TableCellContent(
+                    List.of(createContentBlock()),
+                    CellVerticalAlignment.CENTER);
+
+            assertEquals(CellVerticalAlignment.CENTER,
+                    cell.getVerticalAlignment());
+        }
+
+        @Test
+        @DisplayName("Допускает null для вертикального выравнивания")
+        void shouldAllowNullVerticalAlignment() {
+            TableCellContent cell =
+                    new TableCellContent(List.of(createContentBlock()));
+
+            assertNull(cell.getVerticalAlignment());
+        }
+
+        @Test
+        @DisplayName("Сохраняет содержимое при заданном выравнивании")
+        void shouldPreserveContentWhenVerticalAlignmentIsSet() {
+            ContentBlock block = createContentBlock();
+
+            TableCellContent cell = new TableCellContent(
+                    List.of(block),
+                    CellVerticalAlignment.BOTTOM);
+
+            assertEquals(1, cell.getContent().size());
+            assertEquals(block, cell.getContent().get(0));
+            assertEquals(CellVerticalAlignment.BOTTOM,
+                    cell.getVerticalAlignment());
         }
     }
 
