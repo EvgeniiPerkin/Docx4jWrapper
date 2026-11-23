@@ -1,17 +1,31 @@
 package ru.dev.docx4j_wrapper.adapter.docx4j;
 
+import java.math.BigInteger;
+import java.util.List;
 import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
+import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 import org.docx4j.jaxb.Context;
+import org.docx4j.wml.CTBorder;
+import org.docx4j.wml.Jc;
+import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.ObjectFactory;
+import org.docx4j.wml.STBorder;
 import org.docx4j.wml.Tbl;
+import org.docx4j.wml.TblBorders;
+import org.docx4j.wml.TblGrid;
+import org.docx4j.wml.TblGridCol;
+import org.docx4j.wml.TblPr;
+import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Tr;
+import org.docx4j.wml.TcPr;
 
 public final class Docx4jTableApplier {
 
@@ -67,10 +81,156 @@ public final class Docx4jTableApplier {
         ObjectFactory factory = Context.getWmlObjectFactory();
         Tbl table = factory.createTbl();
 
+        if (tableContent.getSettings() != null) {
+            applyWidth(table, tableContent.getSettings().getWidth());
+            applyAlignment(table, tableContent.getSettings().getAlignment());
+            applyBorders(table, tableContent.getSettings().getBorders());
+        }
+        
+        applyColumns(table, tableContent.getColumns());
+
         for (TableRowContent rowContent : tableContent.getRows()) {
             table.getContent().add(apply(rowContent));
         }
 
         return table;
+    }
+
+    private void applyWidth(Tbl table, Double width) {
+        if (width == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TblPr tblPr = table.getTblPr();
+        if (tblPr == null) {
+            tblPr = factory.createTblPr();
+            table.setTblPr(tblPr);
+        }
+
+        TblWidth tblWidth = factory.createTblWidth();
+        tblWidth.setType("pct");
+        tblWidth.setW(BigInteger.valueOf(Math.round(width * 50)));
+
+        tblPr.setTblW(tblWidth);
+    }
+
+    private void applyAlignment(Tbl table, TableAlignment alignment) {
+        if (alignment == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TblPr tblPr = table.getTblPr();
+        if (tblPr == null) {
+            tblPr = factory.createTblPr();
+            table.setTblPr(tblPr);
+        }
+
+        Jc jc = factory.createJc();
+
+        switch (alignment) {
+            case LEFT:
+                jc.setVal(JcEnumeration.LEFT);
+                break;
+            case CENTER:
+                jc.setVal(JcEnumeration.CENTER);
+                break;
+            case RIGHT:
+                jc.setVal(JcEnumeration.RIGHT);
+                break;
+            default:
+                throw new IllegalArgumentException(
+                        "Unsupported table alignment: " + alignment);
+        }
+
+        tblPr.setJc(jc);
+    }
+
+    private void applyBorders(Tbl table, Boolean borders) {
+        if (borders == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TblPr tblPr = table.getTblPr();
+        if (tblPr == null) {
+            tblPr = factory.createTblPr();
+            table.setTblPr(tblPr);
+        }
+
+        TblBorders tblBorders = factory.createTblBorders();
+
+        if (borders) {
+            CTBorder border = factory.createCTBorder();
+            border.setVal(STBorder.SINGLE);
+            border.setSz(BigInteger.valueOf(4));
+            border.setColor("000000");
+
+            tblBorders.setTop(border);
+            tblBorders.setBottom(border);
+            tblBorders.setLeft(border);
+            tblBorders.setRight(border);
+            tblBorders.setInsideH(border);
+            tblBorders.setInsideV(border);
+        } else {
+            CTBorder border = factory.createCTBorder();
+            border.setVal(STBorder.NONE);
+
+            tblBorders.setTop(border);
+            tblBorders.setBottom(border);
+            tblBorders.setLeft(border);
+            tblBorders.setRight(border);
+            tblBorders.setInsideH(border);
+            tblBorders.setInsideV(border);
+        }
+
+        tblPr.setTblBorders(tblBorders);
+    }
+    
+    private void applyColumns(
+            Tbl table,
+            List<TableColumnSettings> columns) {
+
+        if (columns == null || columns.isEmpty()) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+        TblGrid grid = factory.createTblGrid();
+
+        for (TableColumnSettings column : columns) {
+            TblGridCol gridCol = factory.createTblGridCol();
+
+            long width = Math.round(column.getWidth() * 100);
+            gridCol.setW(BigInteger.valueOf(width));
+
+            grid.getGridCol().add(gridCol);
+        }
+
+        table.setTblGrid(grid);
+    }
+
+    private void applyCellWidth(Tc cell, Double width) {
+        if (width == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TcPr tcPr = cell.getTcPr();
+        if (tcPr == null) {
+            tcPr = factory.createTcPr();
+            cell.setTcPr(tcPr);
+        }
+
+        TblWidth tcWidth = factory.createTblWidth();
+        tcWidth.setType("pct");
+        tcWidth.setW(BigInteger.valueOf(Math.round(width * 50)));
+
+        tcPr.setTcW(tcWidth);
     }
 }
