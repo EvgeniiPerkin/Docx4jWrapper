@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.content.TableContent;
 
 /*
 Object временный вариант, который не рекомендуестя оставлять в финальной архитектуре. 
@@ -13,16 +14,26 @@ Object временный вариант, который не рекоменду
 public final class Docx4jContentApplier {
     
     private final Docx4jParagraphApplier paragraphApplier;
+    private final Docx4jTableApplier tableApplier;
 
     public Docx4jContentApplier() {
-        this(new Docx4jParagraphApplier());
+        this(new Docx4jParagraphApplier(), new Docx4jTableApplier());
     }
 
-    public Docx4jContentApplier(Docx4jParagraphApplier paragraphApplier) {
-        this.paragraphApplier = Objects.requireNonNull(paragraphApplier);
+    public Docx4jContentApplier(
+            Docx4jParagraphApplier paragraphApplier,
+            Docx4jTableApplier tableApplier) {
+        this.paragraphApplier = Objects.requireNonNull(
+            paragraphApplier, "ParagraphApplier must not be null");
+        this.tableApplier = Objects.requireNonNull(
+            tableApplier, "TableApplier must not be null");
     }
 
     public Object apply(ContentBlock content) {
+        if (content instanceof TableContent) {
+            return tableApplier.apply((TableContent) content);
+        }
+        
         if (content instanceof ParagraphContent) {
             return paragraphApplier.apply((ParagraphContent) content);
         }
