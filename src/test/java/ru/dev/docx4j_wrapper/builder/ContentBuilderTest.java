@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.math.BigInteger;
 import java.nio.file.Files;
@@ -11,6 +13,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import jakarta.xml.bind.JAXBElement;
+
+import org.docx4j.XmlUtils;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.Body;
 import org.docx4j.wml.Jc;
@@ -19,13 +23,19 @@ import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
+import org.docx4j.wml.Tbl;
+import org.docx4j.wml.Tc;
 import org.docx4j.wml.Text;
+import org.docx4j.wml.Tr;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.content.TableCellContent;
+import ru.dev.docx4j_wrapper.content.TableContent;
+import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
@@ -388,6 +398,70 @@ class ContentBuilderTest {
     }
 
     // =====================================================================
+    // 7. Таблица: save / reload
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Таблица: save / reload")
+    class TableSaveReload {
+
+        @Test
+        @DisplayName("Таблица сохраняется и восстанавливается из DOCX")
+        void shouldSaveAndReloadDocumentWithTable() throws Exception {
+            ParagraphContent paragraph1 = new ParagraphBuilder()
+                    .text("Cell 1")
+                    .build();
+
+            ParagraphContent paragraph2 = new ParagraphBuilder()
+                    .text("Cell 2")
+                    .build();
+
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(paragraph1)
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(paragraph2)
+                    .build();
+
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell1)
+                    .add(cell2)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row)
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            assertEquals(1, bodyContent.size());
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            assertEquals(1, resultTable.getContent().size());
+
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            assertEquals(2, resultRow.getContent().size());
+
+            Tc resultCell1 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(0));
+            Tc resultCell2 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(1));
+
+            assertEquals("Cell 1", extractText(resultCell1));
+            assertEquals("Cell 2", extractText(resultCell2));
+        }
+    }
+
+    // =====================================================================
     // Helpers
     // =====================================================================
 
@@ -456,6 +530,31 @@ class ContentBuilderTest {
             }
         }
         return -1;
+    }
+
+    /**
+     * Извлекает весь текст из ячейки таблицы: обход абзацев, runs и Text-элементов.
+     * Обрабатывает JAXBElement-обёртки (после save/reload).
+     */
+    private String extractText(Tc cell) {
+        StringBuilder sb = new StringBuilder();
+        for (Object child : cell.getContent()) {
+            Object p = XmlUtils.unwrap(child);
+            if (p instanceof P) {
+                for (Object pChild : ((P) p).getContent()) {
+                    Object r = XmlUtils.unwrap(pChild);
+                    if (r instanceof R) {
+                        for (Object rChild : ((R) r).getContent()) {
+                            Text t = extractText(rChild);
+                            if (t != null) {
+                                sb.append(t.getValue());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return sb.toString();
     }
 
     /**
