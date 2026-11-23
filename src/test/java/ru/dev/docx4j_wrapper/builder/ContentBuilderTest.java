@@ -26,6 +26,8 @@ import org.docx4j.wml.RPr;
 import org.docx4j.wml.STBorder;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
+import org.docx4j.wml.TblGrid;
+import org.docx4j.wml.TblGridCol;
 import org.docx4j.wml.TblPr;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Text;
@@ -507,6 +509,57 @@ class ContentBuilderTest {
             assertNotNull(borders);
             assertEquals(STBorder.SINGLE, borders.getTop().getVal());
             assertEquals(STBorder.SINGLE, borders.getInsideH().getVal());
+        }
+
+        @Test
+        @DisplayName("Ширины столбцов сохраняются после save/reload")
+        void shouldPreserveColumnWidthsAfterReload() throws Exception {
+            TableContent table = new TableBuilder()
+                    .column(30.0)
+                    .column(70.0)
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Cell 1")
+                                            .build())
+                                    .build())
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Cell 2")
+                                            .build())
+                                    .build())
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+
+            // TblGrid
+            TblGrid grid = resultTable.getTblGrid();
+            assertNotNull(grid);
+            List<TblGridCol> gridCols = grid.getGridCol();
+            assertEquals(2, gridCols.size());
+            assertEquals(BigInteger.valueOf(3000), gridCols.get(0).getW());
+            assertEquals(BigInteger.valueOf(7000), gridCols.get(1).getW());
+
+            // TcW ячеек
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            Tc resultCell1 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(0));
+            Tc resultCell2 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(1));
+
+            assertEquals(BigInteger.valueOf(1500), resultCell1.getTcPr().getTcW().getW());
+            assertEquals(BigInteger.valueOf(3500), resultCell2.getTcPr().getTcW().getW());
         }
     }
 
