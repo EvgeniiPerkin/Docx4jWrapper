@@ -16,7 +16,6 @@ import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.Text;
-import org.docx4j.wml.U;
 import org.docx4j.wml.UnderlineEnumeration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,8 +25,6 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
 import ru.dev.docx4j_wrapper.builder.StyleBuilder;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
-import ru.dev.docx4j_wrapper.content.TextRun;
-import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
