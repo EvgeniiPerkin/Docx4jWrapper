@@ -23,7 +23,10 @@ import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
+import org.docx4j.wml.STBorder;
 import org.docx4j.wml.Tbl;
+import org.docx4j.wml.TblBorders;
+import org.docx4j.wml.TblPr;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Text;
 import org.docx4j.wml.Tr;
@@ -44,6 +47,7 @@ import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
+import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 @DisplayName("ContentBuilder интеграционные тесты")
 class ContentBuilderTest {
@@ -458,6 +462,51 @@ class ContentBuilderTest {
 
             assertEquals("Cell 1", extractText(resultCell1));
             assertEquals("Cell 2", extractText(resultCell2));
+        }
+
+        @Test
+        @DisplayName("Настройки таблицы сохраняются после save/reload")
+        void shouldPreserveTableSettingsAfterReload() throws Exception {
+            TableContent table = new TableBuilder()
+                    .width(80.0)
+                    .alignment(TableAlignment.CENTER)
+                    .borders(true)
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Тестовая ячейка")
+                                            .build())
+                                    .build())
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            TblPr properties = resultTable.getTblPr();
+
+            // Ширина
+            assertEquals("pct", properties.getTblW().getType());
+            assertEquals(BigInteger.valueOf(4000), properties.getTblW().getW());
+
+            // Выравнивание
+            assertEquals(JcEnumeration.CENTER, properties.getJc().getVal());
+
+            // Границы
+            TblBorders borders = properties.getTblBorders();
+            assertNotNull(borders);
+            assertEquals(STBorder.SINGLE, borders.getTop().getVal());
+            assertEquals(STBorder.SINGLE, borders.getInsideH().getVal());
         }
     }
 
