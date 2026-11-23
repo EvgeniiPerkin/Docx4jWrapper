@@ -308,6 +308,24 @@ class ParagraphBuilderTest {
 
             assertNull(content.getSettings().getKeepNext());
         }
+
+        @Test
+        @DisplayName("Изменение билдера после build() не меняет ранее созданный результат")
+        void build_resultIsIndependentFromBuilder() {
+            ParagraphBuilder builder = new ParagraphBuilder()
+                    .text("Первый");
+
+            ParagraphContent first = builder.build();
+
+            builder.text("Второй");
+
+            ParagraphContent second = builder.build();
+
+            assertEquals(1, first.getRuns().size());
+            assertEquals("Первый", first.getRuns().get(0).getText());
+
+            assertEquals(2, second.getRuns().size());
+        }
     }
 
     // =====================================================================
