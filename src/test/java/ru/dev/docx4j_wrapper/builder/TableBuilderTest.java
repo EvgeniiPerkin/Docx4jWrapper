@@ -70,6 +70,26 @@ class TableBuilderTest {
             assertEquals("Второй", textOf(table.getRows().get(1)));
             assertEquals("Третий", textOf(table.getRows().get(2)));
         }
+
+        @Test
+        @DisplayName("Каждый build() создаёт независимый снимок состояния")
+        void build_shouldCreateIndependentSnapshots() {
+            TableBuilder builder = new TableBuilder()
+                    .add(rowWithCells(2))
+                    .column(30.0)
+                    .column(70.0);
+
+            TableContent first = builder.build();
+
+            builder.add(rowWithCells(2));
+
+            TableContent second = builder.build();
+
+            assertEquals(1, first.getRows().size());
+            assertEquals(2, second.getRows().size());
+            assertEquals(2, first.getColumns().size());
+            assertEquals(2, second.getColumns().size());
+        }
     }
 
     // =====================================================================
@@ -124,7 +144,60 @@ class TableBuilderTest {
     }
 
     // =====================================================================
-    // 4. Столбцы
+    // 4. Ширина таблицы
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Ширина таблицы")
+    class WidthValidation {
+
+        @Test
+        @DisplayName("width(0) → IllegalArgumentException")
+        void width_zero_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().width(0.0),
+                    "width(0) should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("width(-10) → IllegalArgumentException")
+        void width_negative_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().width(-10.0),
+                    "width(-10) should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("width(101) → IllegalArgumentException")
+        void width_greaterThan100_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().width(101.0),
+                    "width(101) should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("width(100) → успешно")
+        void width_100_succeeds() {
+            TableContent table = new TableBuilder()
+                    .width(100.0)
+                    .build();
+
+            assertEquals(100.0, table.getSettings().getWidth());
+        }
+
+        @Test
+        @DisplayName("width(50) → успешно")
+        void width_50_succeeds() {
+            TableContent table = new TableBuilder()
+                    .width(50.0)
+                    .build();
+
+            assertEquals(50.0, table.getSettings().getWidth());
+        }
+    }
+
+    // =====================================================================
+    // 5. Столбцы
     // =====================================================================
 
     @Nested
@@ -179,10 +252,60 @@ class TableBuilderTest {
                             .build(),
                     "build() with columns not summing to 100% should throw IllegalStateException");
         }
+
+        @Test
+        @DisplayName("Две настройки столбцов и две ячейки — успешно")
+        void build_twoColumnsAndTwoCells_succeeds() {
+            TableContent table = new TableBuilder()
+                    .add(rowWithCells(2))
+                    .column(30.0)
+                    .column(70.0)
+                    .build();
+
+            assertEquals(2, table.getColumns().size());
+            assertEquals(2, table.getRows().get(0).getCells().size());
+        }
+
+        @Test
+        @DisplayName("Две настройки столбцов и одна ячейка — IllegalStateException")
+        void build_twoColumnsAndOneCell_throwsISE() {
+            assertThrows(IllegalStateException.class,
+                    () -> new TableBuilder()
+                            .add(rowWithCells(1))
+                            .column(30.0)
+                            .column(70.0)
+                            .build(),
+                    "Количество ячеек должно совпадать с количеством столбцов");
+        }
+
+        @Test
+        @DisplayName("Две настройки столбцов и три ячейки — IllegalStateException")
+        void build_twoColumnsAndThreeCells_throwsISE() {
+            assertThrows(IllegalStateException.class,
+                    () -> new TableBuilder()
+                            .add(rowWithCells(3))
+                            .column(30.0)
+                            .column(70.0)
+                            .build(),
+                    "Количество ячеек должно совпадать с количеством столбцов");
+        }
+
+        @Test
+        @DisplayName("Без настроек столбцов строки с произвольным количеством ячеек допустимы")
+        void build_withoutColumns_allowsArbitraryCellCounts() {
+            TableContent table = new TableBuilder()
+                    .add(rowWithCells(1))
+                    .add(rowWithCells(3))
+                    .build();
+
+            assertEquals(2, table.getRows().size());
+            assertEquals(1, table.getRows().get(0).getCells().size());
+            assertEquals(3, table.getRows().get(1).getCells().size());
+        }
     }
 
     // =====================================================================
-    // 5. Некорректные аргументы
+    // 6. Некорректные аргументы
     // =====================================================================
 
     @Nested
@@ -210,6 +333,18 @@ class TableBuilderTest {
                                 .build())
                         .build())
                 .build();
+    }
+
+    private TableRowContent rowWithCells(int count) {
+        TableRowBuilder builder = new TableRowBuilder();
+        for (int i = 0; i < count; i++) {
+            builder.add(new TableCellBuilder()
+                    .add(new ParagraphBuilder()
+                            .text("Cell " + i)
+                            .build())
+                    .build());
+        }
+        return builder.build();
     }
 
     private String textOf(TableRowContent row) {

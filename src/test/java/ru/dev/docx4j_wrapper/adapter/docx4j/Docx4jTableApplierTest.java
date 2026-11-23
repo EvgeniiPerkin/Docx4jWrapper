@@ -3,10 +3,14 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
 import java.util.List;
 
+import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
 import org.docx4j.wml.STBorder;
@@ -78,6 +82,31 @@ class Docx4jTableApplierTest {
 
         assertInstanceOf(P.class, resultFirstCell.getContent().get(0));
         assertInstanceOf(P.class, resultSecondCell.getContent().get(0));
+    }
+
+    @Test
+    @DisplayName("Пустая таблица без лишних OOXML-элементов")
+    void shouldCreateEmptyTable() {
+        TableContent content = new TableBuilder().build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(table);
+        assertNotNull(table.getContent());
+        assertTrue(table.getContent().isEmpty());
+        assertNull(table.getTblGrid());
+    }
+
+    @Test
+    @DisplayName("Пустая строка без лишних OOXML-элементов")
+    void shouldCreateEmptyRow() {
+        TableRowContent rowContent = new TableRowBuilder().build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNotNull(row);
+        assertNotNull(row.getContent());
+        assertTrue(row.getContent().isEmpty());
     }
 
     @Test
@@ -162,6 +191,31 @@ class Docx4jTableApplierTest {
     }
 
     @Test
+    void shouldCreateIndependentBorderObjects() {
+        TableContent content = new TableBuilder()
+                .borders(true)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        List<CTBorder> all = List.of(
+                borders.getTop(),
+                borders.getBottom(),
+                borders.getLeft(),
+                borders.getRight(),
+                borders.getInsideH(),
+                borders.getInsideV());
+
+        for (int i = 0; i < all.size(); i++) {
+            for (int j = i + 1; j < all.size(); j++) {
+                assertNotSame(all.get(i), all.get(j));
+            }
+        }
+    }
+
+    @Test
     void shouldApplyAllTableSettingsTogether() {
         TableContent content = new TableBuilder()
             .width(80.0)
@@ -205,6 +259,41 @@ class Docx4jTableApplierTest {
 
         assertEquals(BigInteger.valueOf(3000), gridCols.get(0).getW());
         assertEquals(BigInteger.valueOf(7000), gridCols.get(1).getW());
+    }
+
+    @Test
+    void shouldApplyCellWidthsFromColumns() {
+        TableCellContent firstCell = new TableCellBuilder()
+                .add(new ParagraphBuilder().text("First").build())
+                .build();
+        TableCellContent secondCell = new TableCellBuilder()
+                .add(new ParagraphBuilder().text("Second").build())
+                .build();
+
+        TableRowContent row = new TableRowBuilder()
+                .add(firstCell)
+                .add(secondCell)
+                .build();
+
+        TableContent content = new TableBuilder()
+                .add(row)
+                .column(30.0)
+                .column(70.0)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        Tr resultRow = (Tr) table.getContent().get(0);
+        Tc firstResultCell = (Tc) resultRow.getContent().get(0);
+        Tc secondResultCell = (Tc) resultRow.getContent().get(1);
+
+        TblWidth firstWidth = firstResultCell.getTcPr().getTcW();
+        assertEquals("pct", firstWidth.getType());
+        assertEquals(BigInteger.valueOf(1500), firstWidth.getW());
+
+        TblWidth secondWidth = secondResultCell.getTcPr().getTcW();
+        assertEquals("pct", secondWidth.getType());
+        assertEquals(BigInteger.valueOf(3500), secondWidth.getW());
     }
 
     private void assertTableAlignment(
