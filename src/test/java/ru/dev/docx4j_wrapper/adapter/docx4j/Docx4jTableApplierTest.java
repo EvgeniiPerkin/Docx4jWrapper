@@ -14,6 +14,7 @@ import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
 import org.docx4j.wml.STBorder;
+import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
 import org.docx4j.wml.TblGridCol;
@@ -32,6 +33,7 @@ import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 @DisplayName("Docx4jTableApplier")
@@ -293,6 +295,72 @@ class Docx4jTableApplierTest {
         TblWidth secondWidth = secondResultCell.getTcPr().getTcW();
         assertEquals("pct", secondWidth.getType());
         assertEquals(BigInteger.valueOf(3500), secondWidth.getW());
+    }
+
+    @Test
+    @DisplayName("Вертикальное выравнивание TOP")
+    void shouldApplyTopVerticalAlignment() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                CellVerticalAlignment.TOP
+        );
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(cell.getTcPr());
+        assertNotNull(cell.getTcPr().getVAlign());
+        assertEquals(
+                STVerticalJc.TOP,
+                cell.getTcPr().getVAlign().getVal()
+        );
+    }
+
+    @Test
+    @DisplayName("Вертикальное выравнивание CENTER")
+    void shouldApplyCenterVerticalAlignment() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                CellVerticalAlignment.CENTER
+        );
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(cell.getTcPr());
+        assertNotNull(cell.getTcPr().getVAlign());
+        assertEquals(
+                STVerticalJc.CENTER,
+                cell.getTcPr().getVAlign().getVal()
+        );
+    }
+
+    @Test
+    @DisplayName("Вертикальное выравнивание BOTTOM")
+    void shouldApplyBottomVerticalAlignment() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                CellVerticalAlignment.BOTTOM
+        );
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(cell.getTcPr());
+        assertNotNull(cell.getTcPr().getVAlign());
+        assertEquals(
+                STVerticalJc.BOTTOM,
+                cell.getTcPr().getVAlign().getVal()
+        );
+    }
+
+    @Test
+    @DisplayName("Ячейка без вертикального выравнивания")
+    void shouldNotSetVAlignWhenVerticalAlignmentAbsent() {
+        TableCellContent content = new TableCellContent(List.of());
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        if (cell.getTcPr() != null) {
+            assertNull(cell.getTcPr().getVAlign());
+        }
     }
 
     private void assertTableAlignment(
