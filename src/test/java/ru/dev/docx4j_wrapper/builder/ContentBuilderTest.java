@@ -658,11 +658,19 @@ class ContentBuilderTest {
                             .build())
                     .build();
 
+            TableCellContent cell4 = new TableCellBuilder()
+                    .add(new ParagraphBuilder()
+                            .text("Cell 4")
+                            .alignment(ParagraphAlignment.JUSTIFY)
+                            .build())
+                    .build();
+
             TableContent table = new TableBuilder()
                     .add(new TableRowBuilder()
                             .add(cell1)
                             .add(cell2)
                             .add(cell3)
+                            .add(cell4)
                             .build())
                     .build();
 
@@ -684,6 +692,7 @@ class ContentBuilderTest {
             P paragraph1 = findFirstParagraph(resultRow, 0);
             P paragraph2 = findFirstParagraph(resultRow, 1);
             P paragraph3 = findFirstParagraph(resultRow, 2);
+            P paragraph4 = findFirstParagraph(resultRow, 3);
 
             assertNotNull(paragraph1.getPPr());
             assertNotNull(paragraph1.getPPr().getJc());
@@ -702,6 +711,12 @@ class ContentBuilderTest {
             assertEquals(
                     JcEnumeration.RIGHT,
                     paragraph3.getPPr().getJc().getVal());
+
+            assertNotNull(paragraph4.getPPr());
+            assertNotNull(paragraph4.getPPr().getJc());
+            assertEquals(
+                    JcEnumeration.BOTH,
+                    paragraph4.getPPr().getJc().getVal());
         }
 
         private P findFirstParagraph(Tr row, int cellIndex) {
