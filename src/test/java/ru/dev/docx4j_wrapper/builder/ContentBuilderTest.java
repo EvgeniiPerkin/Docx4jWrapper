@@ -32,6 +32,7 @@ import org.docx4j.wml.TblBorders;
 import org.docx4j.wml.TblGrid;
 import org.docx4j.wml.TblGridCol;
 import org.docx4j.wml.TblPr;
+import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Text;
 import org.docx4j.wml.Tr;
@@ -681,6 +682,69 @@ class ContentBuilderTest {
             assertEquals(
                     BigInteger.valueOf(2),
                     resultCell1.getTcPr().getGridSpan().getVal());
+        }
+
+        @Test
+        @DisplayName("Ширина объединённой ячейки сохраняется после save/reload")
+        void shouldPreserveSpannedCellWidthAfterReload() throws Exception {
+            ParagraphContent paragraph1 = new ParagraphBuilder()
+                    .text("Cell 1")
+                    .build();
+
+            ParagraphContent paragraph2 = new ParagraphBuilder()
+                    .text("Cell 2")
+                    .build();
+
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(paragraph1)
+                    .columnSpan(2)
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(paragraph2)
+                    .build();
+
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell1)
+                    .add(cell2)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row)
+                    .column(30.0)
+                    .column(20.0)
+                    .column(50.0)
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            Tc resultCell1 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(0));
+
+            assertNotNull(resultCell1.getTcPr());
+
+            // gridSpan
+            assertNotNull(resultCell1.getTcPr().getGridSpan());
+            assertEquals(
+                    BigInteger.valueOf(2),
+                    resultCell1.getTcPr().getGridSpan().getVal());
+
+            // Суммарная ширина: 30% + 20% = 50% → 2500 (pct)
+            TblWidth tcWidth = resultCell1.getTcPr().getTcW();
+            assertNotNull(tcWidth);
+            assertEquals("pct", tcWidth.getType());
+            assertEquals(BigInteger.valueOf(2500), tcWidth.getW());
         }
 
         @Test
