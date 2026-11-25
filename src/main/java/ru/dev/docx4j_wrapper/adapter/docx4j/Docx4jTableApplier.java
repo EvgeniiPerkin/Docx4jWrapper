@@ -29,6 +29,7 @@ import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Tr;
 import org.docx4j.wml.TcPr;
+import org.docx4j.wml.TcPrInner;
 
 public final class Docx4jTableApplier {
 
@@ -54,6 +55,20 @@ public final class Docx4jTableApplier {
         Tc cell = factory.createTc();
 
         applyVerticalAlignment(cell, cellContent.getVerticalAlignment());
+
+        Integer columnSpan = cellContent.getColumnSpan();
+
+        if (columnSpan != null && columnSpan > 1) {
+            TcPr tcPr = cell.getTcPr();
+            if (tcPr == null) {
+                tcPr = factory.createTcPr();
+                cell.setTcPr(tcPr);
+            }
+
+            TcPrInner.GridSpan gridSpan = factory.createTcPrInnerGridSpan();
+            gridSpan.setVal(BigInteger.valueOf(columnSpan));
+            tcPr.setGridSpan(gridSpan);
+        }
 
         for (ContentBlock block : cellContent.getContent()) {
             cell.getContent().add(contentApplier.apply(block));
