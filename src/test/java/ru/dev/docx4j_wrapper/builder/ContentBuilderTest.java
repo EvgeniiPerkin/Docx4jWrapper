@@ -684,25 +684,6 @@ class ContentBuilderTest {
     }
 
     /**
-     * Находит индекс абзаца-разрыва секции (P с PPr/SectPr) между fromIdx и toIdx.
-     * Возвращает -1, если не найден.
-     */
-    private int findSectionBreakBetween(List<Object> content, int fromIdx, int toIdx) {
-        int start = Math.min(fromIdx, toIdx);
-        int end = Math.max(fromIdx, toIdx);
-        for (int i = start; i <= end; i++) {
-            Object element = content.get(i);
-            if (element instanceof P) {
-                P p = (P) element;
-                if (p.getPPr() != null && p.getPPr().getSectPr() != null) {
-                    return i;
-                }
-            }
-        }
-        return -1;
-    }
-
-    /**
      * Находит индекс последнего абзаца-разрыва секции (P с PPr/SectPr).
      * Возвращает -1, если не найден.
      */
