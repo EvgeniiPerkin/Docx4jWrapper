@@ -24,6 +24,7 @@ import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.STBorder;
+import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
 import org.docx4j.wml.TblGrid;
@@ -45,6 +46,7 @@ import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
@@ -560,6 +562,76 @@ class ContentBuilderTest {
 
             assertEquals(BigInteger.valueOf(1500), resultCell1.getTcPr().getTcW().getW());
             assertEquals(BigInteger.valueOf(3500), resultCell2.getTcPr().getTcW().getW());
+        }
+
+        @Test
+        @DisplayName("Вертикальное выравнивание ячеек сохраняется после save/reload")
+        void shouldPreserveCellVerticalAlignmentAfterReload() throws Exception {
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(new ParagraphBuilder()
+                            .text("Cell 1")
+                            .build())
+                    .verticalAlignment(CellVerticalAlignment.TOP)
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(new ParagraphBuilder()
+                            .text("Cell 2")
+                            .build())
+                    .verticalAlignment(CellVerticalAlignment.CENTER)
+                    .build();
+
+            TableCellContent cell3 = new TableCellBuilder()
+                    .add(new ParagraphBuilder()
+                            .text("Cell 3")
+                            .build())
+                    .verticalAlignment(CellVerticalAlignment.BOTTOM)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(new TableRowBuilder()
+                            .add(cell1)
+                            .add(cell2)
+                            .add(cell3)
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+
+            Tc resultCell1 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(0));
+            Tc resultCell2 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(1));
+            Tc resultCell3 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(2));
+
+            assertNotNull(resultCell1.getTcPr());
+            assertNotNull(resultCell1.getTcPr().getVAlign());
+            assertEquals(
+                    STVerticalJc.TOP,
+                    resultCell1.getTcPr().getVAlign().getVal());
+
+            assertNotNull(resultCell2.getTcPr());
+            assertNotNull(resultCell2.getTcPr().getVAlign());
+            assertEquals(
+                    STVerticalJc.CENTER,
+                    resultCell2.getTcPr().getVAlign().getVal());
+
+            assertNotNull(resultCell3.getTcPr());
+            assertNotNull(resultCell3.getTcPr().getVAlign());
+            assertEquals(
+                    STVerticalJc.BOTTOM,
+                    resultCell3.getTcPr().getVAlign().getVal());
         }
     }
 
