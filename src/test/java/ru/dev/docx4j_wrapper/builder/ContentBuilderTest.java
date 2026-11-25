@@ -50,6 +50,7 @@ import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
@@ -745,6 +746,67 @@ class ContentBuilderTest {
             assertNotNull(tcWidth);
             assertEquals("pct", tcWidth.getType());
             assertEquals(BigInteger.valueOf(2500), tcWidth.getW());
+        }
+
+        @Test
+        @DisplayName("Вертикальное объединение сохраняется после save/reload")
+        void shouldPreserveVerticalMergeAfterReload() throws Exception {
+            ParagraphContent paragraph1 = new ParagraphBuilder()
+                    .text("Cell 1")
+                    .build();
+
+            ParagraphContent paragraph2 = new ParagraphBuilder()
+                    .text("Cell 2")
+                    .build();
+
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(paragraph1)
+                    .verticalMerge(CellVerticalMerge.RESTART)
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(paragraph2)
+                    .verticalMerge(CellVerticalMerge.CONTINUE)
+                    .build();
+
+            TableRowContent row1 = new TableRowBuilder()
+                    .add(cell1)
+                    .build();
+
+            TableRowContent row2 = new TableRowBuilder()
+                    .add(cell2)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row1)
+                    .add(row2)
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+
+            Tr resultRow1 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            Tr resultRow2 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(1));
+
+            Tc firstCell = (Tc) XmlUtils.unwrap(resultRow1.getContent().get(0));
+            Tc secondCell = (Tc) XmlUtils.unwrap(resultRow2.getContent().get(0));
+
+            assertEquals("restart",
+                    firstCell.getTcPr().getVMerge().getVal());
+
+            assertEquals("continue",
+                    secondCell.getTcPr().getVMerge().getVal());
         }
 
         @Test
