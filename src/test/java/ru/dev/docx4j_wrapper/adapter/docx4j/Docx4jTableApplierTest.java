@@ -441,6 +441,43 @@ class Docx4jTableApplierTest {
         );
     }
 
+    @Test
+    @DisplayName("vMerge CONTINUE")
+    void shouldApplyVerticalMergeContinue() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                CellVerticalMerge.CONTINUE
+        );
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(cell.getTcPr());
+        assertNotNull(cell.getTcPr().getVMerge());
+        assertEquals(
+                "continue",
+                cell.getTcPr().getVMerge().getVal()
+        );
+    }
+
+    @Test
+    @DisplayName("vMerge не создаётся, когда verticalMerge == null")
+    void shouldNotCreateVMergeWhenVerticalMergeAbsent() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                null
+        );
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        if (cell.getTcPr() != null) {
+            assertNull(cell.getTcPr().getVMerge());
+        }
+    }
+
     private void assertTableAlignment(
             TableAlignment alignment,
             JcEnumeration expected) {
