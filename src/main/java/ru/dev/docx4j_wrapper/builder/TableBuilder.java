@@ -69,9 +69,16 @@ public final class TableBuilder {
 
         if (!columns.isEmpty()) {
             for (TableRowContent row : rows) {
-                if (row.getCells().size() != columns.size()) {
+                int totalSpan = row.getCells().stream()
+                        .mapToInt(
+                                cell -> cell.getColumnSpan() == null
+                                        ? 1
+                                        : cell.getColumnSpan())
+                        .sum();
+
+                if (totalSpan != columns.size()) {
                     throw new IllegalStateException(
-                            "Number of cells must match number of configured columns");
+                            "Total cell column span must match the number of table columns");
                 }
             }
         }
