@@ -298,6 +298,44 @@ class Docx4jTableApplierTest {
     }
 
     @Test
+    @DisplayName("Ширина ячейки с columnSpan равна сумме ширин колонок")
+    void shouldApplyCellWidthAsSumOfSpannedColumns() {
+        TableCellContent firstCell = new TableCellBuilder()
+                .add(new ParagraphBuilder().text("First").build())
+                .columnSpan(2)
+                .build();
+        TableCellContent secondCell = new TableCellBuilder()
+                .add(new ParagraphBuilder().text("Second").build())
+                .build();
+
+        TableRowContent row = new TableRowBuilder()
+                .add(firstCell)
+                .add(secondCell)
+                .build();
+
+        TableContent content = new TableBuilder()
+                .add(row)
+                .column(30.0)
+                .column(20.0)
+                .column(50.0)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        Tr resultRow = (Tr) table.getContent().get(0);
+        Tc firstResultCell = (Tc) resultRow.getContent().get(0);
+        Tc secondResultCell = (Tc) resultRow.getContent().get(1);
+
+        TblWidth firstWidth = firstResultCell.getTcPr().getTcW();
+        assertEquals("pct", firstWidth.getType());
+        assertEquals(BigInteger.valueOf(2500), firstWidth.getW());
+
+        TblWidth secondWidth = secondResultCell.getTcPr().getTcW();
+        assertEquals("pct", secondWidth.getType());
+        assertEquals(BigInteger.valueOf(2500), secondWidth.getW());
+    }
+
+    @Test
     @DisplayName("Вертикальное выравнивание TOP")
     void shouldApplyTopVerticalAlignment() {
         TableCellContent content = new TableCellContent(
