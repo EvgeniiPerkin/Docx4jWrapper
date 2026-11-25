@@ -7,12 +7,14 @@ import java.util.Objects;
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 
 public final class TableCellBuilder {
 
     private CellVerticalAlignment verticalAlignment;
     private final List<ContentBlock> content = new ArrayList<>();
     private Integer columnSpan;
+    private CellVerticalMerge verticalMerge;
 
     public TableCellBuilder add(ContentBlock block) {
         Objects.requireNonNull(block, "ContentBlock must not be null");
@@ -21,7 +23,7 @@ public final class TableCellBuilder {
     }
 
     public TableCellContent build() {
-        return new TableCellContent(content, verticalAlignment, columnSpan);
+        return new TableCellContent(content, verticalAlignment, columnSpan, verticalMerge);
     }
 
     public TableCellBuilder verticalAlignment(CellVerticalAlignment verticalAlignment) {
@@ -39,6 +41,11 @@ public final class TableCellBuilder {
             throw new IllegalArgumentException("Column span must be greater than 0");
         }
         this.columnSpan = columnSpan;
+        return this;
+    }
+
+    public TableCellBuilder verticalMerge(CellVerticalMerge verticalMerge) {
+        this.verticalMerge = Objects.requireNonNull(verticalMerge, "verticalMerge");
         return this;
     }
 }
