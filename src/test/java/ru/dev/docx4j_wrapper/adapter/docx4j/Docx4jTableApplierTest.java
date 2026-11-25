@@ -363,6 +363,25 @@ class Docx4jTableApplierTest {
         }
     }
 
+    @Test
+    @DisplayName("columnSpan 2")
+    void shouldApplyColumnSpan() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                2
+        );
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(cell.getTcPr());
+        assertNotNull(cell.getTcPr().getGridSpan());
+        assertEquals(
+                BigInteger.valueOf(2),
+                cell.getTcPr().getGridSpan().getVal()
+        );
+    }
+
     private void assertTableAlignment(
             TableAlignment alignment,
             JcEnumeration expected) {
