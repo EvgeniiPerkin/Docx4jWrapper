@@ -248,6 +248,58 @@ class ContentBuilderTest {
             assertNotNull(second.getPPr().getKeepNext());
             assertFalse(second.getPPr().getKeepNext().isVal());
         }
+
+        @Test
+        @DisplayName("Стиль текста сохраняется после save/reload")
+        void shouldPreserveTextStyleAfterReload() throws Exception {
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .text(
+                                    "Стилизованный текст",
+                                    new StyleBuilder()
+                                            .fontSize(14)
+                                            .fontName("Arial")
+                                            .bold()
+                                            .color("FF0000")
+                                            .build())
+                            .build());
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            P paragraph = findParagraphByText(bodyContent, "Стилизованный текст");
+            assertNotNull(paragraph);
+
+            R run = findFirstRun(paragraph);
+            assertNotNull(run);
+            RPr rPr = run.getRPr();
+            assertNotNull(rPr);
+
+            // fontSize: 14pt = 28 half-points
+            assertNotNull(rPr.getSz());
+            assertEquals(
+                    BigInteger.valueOf(28),
+                    rPr.getSz().getVal());
+
+            // fontName
+            assertNotNull(rPr.getRFonts());
+            assertEquals("Arial", rPr.getRFonts().getAscii());
+
+            // bold
+            assertNotNull(rPr.getB());
+            assertTrue(rPr.getB().isVal());
+
+            // color
+            assertNotNull(rPr.getColor());
+            assertEquals("FF0000", rPr.getColor().getVal());
+        }
     }
 
     // =====================================================================
@@ -939,6 +991,19 @@ class ContentBuilderTest {
             Object val = ((JAXBElement<?>) element).getValue();
             if (val instanceof Text) {
                 return (Text) val;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Возвращает первый R абзаца или null.
+     */
+    private R findFirstRun(P paragraph) {
+        for (Object element : paragraph.getContent()) {
+            Object r = XmlUtils.unwrap(element);
+            if (r instanceof R) {
+                return (R) r;
             }
         }
         return null;
