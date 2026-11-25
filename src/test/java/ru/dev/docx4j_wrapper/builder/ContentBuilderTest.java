@@ -633,6 +633,87 @@ class ContentBuilderTest {
                     STVerticalJc.BOTTOM,
                     resultCell3.getTcPr().getVAlign().getVal());
         }
+
+        @Test
+        @DisplayName("Горизонтальное выравнивание параграфов в ячейках сохраняется после save/reload")
+        void shouldPreserveParagraphAlignmentInTableCellsAfterReload() throws Exception {
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(new ParagraphBuilder()
+                            .text("Cell 1")
+                            .alignment(ParagraphAlignment.LEFT)
+                            .build())
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(new ParagraphBuilder()
+                            .text("Cell 2")
+                            .alignment(ParagraphAlignment.CENTER)
+                            .build())
+                    .build();
+
+            TableCellContent cell3 = new TableCellBuilder()
+                    .add(new ParagraphBuilder()
+                            .text("Cell 3")
+                            .alignment(ParagraphAlignment.RIGHT)
+                            .build())
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(new TableRowBuilder()
+                            .add(cell1)
+                            .add(cell2)
+                            .add(cell3)
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+
+            P paragraph1 = findFirstParagraph(resultRow, 0);
+            P paragraph2 = findFirstParagraph(resultRow, 1);
+            P paragraph3 = findFirstParagraph(resultRow, 2);
+
+            assertNotNull(paragraph1.getPPr());
+            assertNotNull(paragraph1.getPPr().getJc());
+            assertEquals(
+                    JcEnumeration.LEFT,
+                    paragraph1.getPPr().getJc().getVal());
+
+            assertNotNull(paragraph2.getPPr());
+            assertNotNull(paragraph2.getPPr().getJc());
+            assertEquals(
+                    JcEnumeration.CENTER,
+                    paragraph2.getPPr().getJc().getVal());
+
+            assertNotNull(paragraph3.getPPr());
+            assertNotNull(paragraph3.getPPr().getJc());
+            assertEquals(
+                    JcEnumeration.RIGHT,
+                    paragraph3.getPPr().getJc().getVal());
+        }
+
+        private P findFirstParagraph(Tr row, int cellIndex) {
+            Tc cell = (Tc) XmlUtils.unwrap(row.getContent().get(cellIndex));
+            for (Object element : cell.getContent()) {
+                Object p = XmlUtils.unwrap(element);
+                if (p instanceof P) {
+                    return (P) p;
+                }
+            }
+            return null;
+        }
     }
 
     // =====================================================================
