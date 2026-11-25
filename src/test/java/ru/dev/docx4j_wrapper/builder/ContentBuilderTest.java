@@ -945,6 +945,75 @@ class ContentBuilderTest {
                     resultParagraph.getPPr().getSpacing().getAfter());
         }
 
+        @Test
+        @DisplayName("Вложенная таблица сохраняется после save/reload")
+        void shouldPreserveNestedTableAfterReload() throws Exception {
+            TableContent innerTable = new TableBuilder()
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Вложенная ячейка 1")
+                                            .build())
+                                    .build())
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Вложенная ячейка 2")
+                                            .build())
+                                    .build())
+                            .build())
+                    .build();
+
+            TableContent outerTable = new TableBuilder()
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(innerTable)
+                                    .build())
+                            .build())
+                    .build();
+
+            builder.content().add(outerTable);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            // Внешняя таблица: 1 строка, 1 ячейка
+            Tbl outerResult = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            assertEquals(1, outerResult.getContent().size());
+
+            Tr outerRow = (Tr) XmlUtils.unwrap(outerResult.getContent().get(0));
+            assertEquals(1, outerRow.getContent().size());
+
+            Tc outerCell = (Tc) XmlUtils.unwrap(outerRow.getContent().get(0));
+
+            // Вложенная таблица внутри внешней ячейки
+            Tbl innerResult = null;
+            for (Object element : outerCell.getContent()) {
+                Object unwrapped = XmlUtils.unwrap(element);
+                if (unwrapped instanceof Tbl) {
+                    innerResult = (Tbl) unwrapped;
+                    break;
+                }
+            }
+            assertNotNull(innerResult);
+
+            // Внутренняя таблица: 1 строка, 2 ячейки
+            Tr innerRow = (Tr) XmlUtils.unwrap(innerResult.getContent().get(0));
+            assertEquals(2, innerRow.getContent().size());
+
+            Tc innerCell1 = (Tc) XmlUtils.unwrap(innerRow.getContent().get(0));
+            Tc innerCell2 = (Tc) XmlUtils.unwrap(innerRow.getContent().get(1));
+
+            assertEquals("Вложенная ячейка 1", extractText(innerCell1));
+            assertEquals("Вложенная ячейка 2", extractText(innerCell2));
+        }
+
         private P findFirstParagraph(Tr row, int cellIndex) {
             Tc cell = (Tc) XmlUtils.unwrap(row.getContent().get(cellIndex));
             for (Object element : cell.getContent()) {
