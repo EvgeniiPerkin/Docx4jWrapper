@@ -10,6 +10,7 @@ import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 import org.docx4j.jaxb.Context;
@@ -69,6 +70,8 @@ public final class Docx4jTableApplier {
             gridSpan.setVal(BigInteger.valueOf(columnSpan));
             tcPr.setGridSpan(gridSpan);
         }
+
+        applyVerticalMerge(cell, cellContent.getVerticalMerge());
 
         for (ContentBlock block : cellContent.getContent()) {
             cell.getContent().add(contentApplier.apply(block));
@@ -296,6 +299,30 @@ public final class Docx4jTableApplier {
         }
 
         return row;
+    }
+
+    private void applyVerticalMerge(Tc cell, CellVerticalMerge verticalMerge) {
+        if (verticalMerge == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TcPr tcPr = cell.getTcPr();
+        if (tcPr == null) {
+            tcPr = factory.createTcPr();
+            cell.setTcPr(tcPr);
+        }
+
+        TcPrInner.VMerge vMerge = factory.createTcPrInnerVMerge();
+
+        if (verticalMerge == CellVerticalMerge.RESTART) {
+            vMerge.setVal("restart");
+        } else {
+            vMerge.setVal("continue");
+        }
+
+        tcPr.setVMerge(vMerge);
     }
 
     private void applyVerticalAlignment(Tc cell, CellVerticalAlignment alignment) {
