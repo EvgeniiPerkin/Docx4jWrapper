@@ -9,14 +9,17 @@ import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.CTBorder;
+import org.docx4j.wml.CTVerticalJc;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.STBorder;
+import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
 import org.docx4j.wml.TblGrid;
@@ -49,6 +52,8 @@ public final class Docx4jTableApplier {
 
         ObjectFactory factory = Context.getWmlObjectFactory();
         Tc cell = factory.createTc();
+
+        applyVerticalAlignment(cell, cellContent.getVerticalAlignment());
 
         for (ContentBlock block : cellContent.getContent()) {
             cell.getContent().add(contentApplier.apply(block));
@@ -261,5 +266,36 @@ public final class Docx4jTableApplier {
         }
 
         return row;
+    }
+
+    private void applyVerticalAlignment(Tc cell, CellVerticalAlignment alignment) {
+
+        if (alignment == null) {
+            return;
+        }
+
+        TcPr tcPr = cell.getTcPr();
+        if (tcPr == null) {
+            tcPr = new TcPr();
+            cell.setTcPr(tcPr);
+        }
+
+        CTVerticalJc verticalJc = new CTVerticalJc();
+
+        switch (alignment) {
+            case TOP:
+                verticalJc.setVal(STVerticalJc.TOP);
+                break;
+            case CENTER:
+                verticalJc.setVal(STVerticalJc.CENTER);
+                break;
+            case BOTTOM:
+                verticalJc.setVal(STVerticalJc.BOTTOM);
+                break;
+            default:
+                throw new IllegalArgumentException("Unsupported vertical alignment: " + alignment);
+        }
+
+        tcPr.setVAlign(verticalJc);
     }
 }

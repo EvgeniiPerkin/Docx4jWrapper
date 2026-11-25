@@ -6,9 +6,11 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 
 public final class TableCellBuilder {
 
+    private CellVerticalAlignment verticalAlignment;
     private final List<ContentBlock> content = new ArrayList<>();
 
     public TableCellBuilder add(ContentBlock block) {
@@ -18,6 +20,15 @@ public final class TableCellBuilder {
     }
 
     public TableCellContent build() {
-        return new TableCellContent(content);
+        return new TableCellContent(content, verticalAlignment);
+    }
+
+    public TableCellBuilder verticalAlignment(CellVerticalAlignment verticalAlignment) {
+
+        this.verticalAlignment = Objects.requireNonNull(
+                verticalAlignment,
+                "CellVerticalAlignment must not be null");
+
+        return this;
     }
 }
