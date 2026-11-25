@@ -267,6 +267,35 @@ class TableBuilderTest {
         }
 
         @Test
+        @DisplayName("Три столбца и две ячейки со span 2 и 1 — успешно")
+        void build_threeColumnsAndSpans2And1_succeeds() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder()
+                                    .text("Cell 0")
+                                    .build())
+                            .columnSpan(2)
+                            .build())
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder()
+                                    .text("Cell 1")
+                                    .build())
+                            .columnSpan(1)
+                            .build())
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row)
+                    .column(40.0)
+                    .column(30.0)
+                    .column(30.0)
+                    .build();
+
+            assertEquals(3, table.getColumns().size());
+            assertEquals(2, table.getRows().get(0).getCells().size());
+        }
+
+        @Test
         @DisplayName("Две настройки столбцов и одна ячейка — IllegalStateException")
         void build_twoColumnsAndOneCell_throwsISE() {
             assertThrows(IllegalStateException.class,
