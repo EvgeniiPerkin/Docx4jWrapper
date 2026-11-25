@@ -22,6 +22,7 @@ import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
+import org.docx4j.wml.UnderlineEnumeration;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.STBorder;
@@ -299,6 +300,78 @@ class ContentBuilderTest {
             // color
             assertNotNull(rPr.getColor());
             assertEquals("FF0000", rPr.getColor().getVal());
+        }
+
+        @Test
+        @DisplayName(
+                "Italic, underline и явные false сохраняются после save/reload")
+        void shouldPreserveItalicUnderlineAndExplicitFalseAfterReload()
+                throws Exception {
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .text(
+                                    "Курсив и подчёркивание",
+                                    new StyleBuilder()
+                                            .italic(true)
+                                            .underline(true)
+                                            .build())
+                            .build())
+                    .add(new ParagraphBuilder()
+                            .text(
+                                    "Явное отключение",
+                                    new StyleBuilder()
+                                            .bold(false)
+                                            .italic(false)
+                                            .underline(false)
+                                            .build())
+                            .build());
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            // 1. Положительные значения
+            P first = findParagraphByText(
+                    bodyContent, "Курсив и подчёркивание");
+            assertNotNull(first);
+
+            RPr firstRPr = findFirstRun(first).getRPr();
+            assertNotNull(firstRPr);
+
+            assertNotNull(firstRPr.getI());
+            assertTrue(firstRPr.getI().isVal());
+
+            assertNotNull(firstRPr.getU());
+            assertEquals(
+                    UnderlineEnumeration.SINGLE,
+                    firstRPr.getU().getVal());
+
+            // 2. Явное отключение
+            P second = findParagraphByText(bodyContent, "Явное отключение");
+            assertNotNull(second);
+
+            RPr secondRPr = findFirstRun(second).getRPr();
+            assertNotNull(secondRPr);
+
+            assertNotNull(secondRPr.getB());
+            assertFalse(secondRPr.getB().isVal());
+
+            assertNotNull(secondRPr.getI());
+            assertFalse(secondRPr.getI().isVal());
+
+            // Для подчёркивания при false проверяем значение U,
+            // а не отсутствие элемента: отсутствие может означать,
+            // что настройка не задана, а не явно отключена.
+            assertNotNull(secondRPr.getU());
+            assertEquals(
+                    UnderlineEnumeration.NONE,
+                    secondRPr.getU().getVal());
         }
     }
 
