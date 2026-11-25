@@ -12,6 +12,7 @@ public final class TableCellBuilder {
 
     private CellVerticalAlignment verticalAlignment;
     private final List<ContentBlock> content = new ArrayList<>();
+    private Integer columnSpan;
 
     public TableCellBuilder add(ContentBlock block) {
         Objects.requireNonNull(block, "ContentBlock must not be null");
@@ -20,7 +21,7 @@ public final class TableCellBuilder {
     }
 
     public TableCellContent build() {
-        return new TableCellContent(content, verticalAlignment);
+        return new TableCellContent(content, verticalAlignment, columnSpan);
     }
 
     public TableCellBuilder verticalAlignment(CellVerticalAlignment verticalAlignment) {
@@ -29,6 +30,15 @@ public final class TableCellBuilder {
                 verticalAlignment,
                 "CellVerticalAlignment must not be null");
 
+        return this;
+    }
+
+    public TableCellBuilder columnSpan(int columnSpan) {
+
+        if (columnSpan < 1) {
+            throw new IllegalArgumentException("Column span must be greater than 0");
+        }
+        this.columnSpan = columnSpan;
         return this;
     }
 }

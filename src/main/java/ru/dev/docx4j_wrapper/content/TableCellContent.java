@@ -11,14 +11,23 @@ public final class TableCellContent implements ContentBlock {
 
     private final List<ContentBlock> content;
     private final CellVerticalAlignment verticalAlignment;
+    private final Integer columnSpan;
 
     public TableCellContent(List<ContentBlock> content) {
-        this(content, null);
+        this(content, null, null);
     }
 
     public TableCellContent(
         List<ContentBlock> content,
         CellVerticalAlignment verticalAlignment) {
+
+        this(content, verticalAlignment, null);
+    }
+
+    public TableCellContent(
+            List<ContentBlock> content,
+            CellVerticalAlignment verticalAlignment,
+            Integer columnSpan) {
         
         Objects.requireNonNull(content, "Content must not be null");
 
@@ -28,6 +37,7 @@ public final class TableCellContent implements ContentBlock {
 
         this.content = Collections.unmodifiableList(new ArrayList<>(content));
         this.verticalAlignment = verticalAlignment;
+        this.columnSpan = columnSpan;
     }
 
     public List<ContentBlock> getContent() {
@@ -36,5 +46,9 @@ public final class TableCellContent implements ContentBlock {
 
     public CellVerticalAlignment getVerticalAlignment() {
         return verticalAlignment;
+    }
+    
+    public Integer getColumnSpan() {
+        return columnSpan;
     }
 }
