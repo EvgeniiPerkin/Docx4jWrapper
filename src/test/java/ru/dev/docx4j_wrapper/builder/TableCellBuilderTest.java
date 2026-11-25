@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 
 @DisplayName("TableCellBuilder")
 class TableCellBuilderTest {
@@ -71,7 +72,27 @@ class TableCellBuilderTest {
     }
 
     // =====================================================================
-    // 3. Некорректные аргументы
+    // 3. Вертикальное объединение
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Вертикальное объединение")
+    class VerticalMerge {
+
+        @Test
+        @DisplayName("verticalMerge(RESTART) сохраняется в модели")
+        void build_verticalMergeRestart_preserved() {
+            TableCellContent cell = new TableCellBuilder()
+                    .add(paragraph("Первый"))
+                    .verticalMerge(CellVerticalMerge.RESTART)
+                    .build();
+
+            assertEquals(CellVerticalMerge.RESTART, cell.getVerticalMerge());
+        }
+    }
+
+    // =====================================================================
+    // 4. Некорректные аргументы
     // =====================================================================
 
     @Nested
