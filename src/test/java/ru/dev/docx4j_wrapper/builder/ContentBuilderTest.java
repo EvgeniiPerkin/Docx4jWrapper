@@ -719,6 +719,69 @@ class ContentBuilderTest {
                     paragraph4.getPPr().getJc().getVal());
         }
 
+        @Test
+        @DisplayName("Отступы и интервалы параграфа в ячейке сохраняются после save/reload")
+        void shouldPreserveParagraphSpacingAndIndentationAfterReload() throws Exception {
+            ParagraphContent paragraph = new ParagraphBuilder()
+                    .text("Cell 1")
+                    .indentation(
+                            BigInteger.valueOf(720),
+                            BigInteger.valueOf(360),
+                            BigInteger.valueOf(1440))
+                    .spacing(
+                            BigInteger.valueOf(120),
+                            BigInteger.valueOf(240))
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(paragraph)
+                                    .build())
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+
+            P resultParagraph = findFirstParagraph(resultRow, 0);
+
+            assertNotNull(resultParagraph.getPPr());
+
+            // Ind
+            assertNotNull(resultParagraph.getPPr().getInd());
+            assertEquals(
+                    BigInteger.valueOf(720),
+                    resultParagraph.getPPr().getInd().getLeft());
+            assertEquals(
+                    BigInteger.valueOf(360),
+                    resultParagraph.getPPr().getInd().getRight());
+            assertEquals(
+                    BigInteger.valueOf(1440),
+                    resultParagraph.getPPr().getInd().getFirstLine());
+
+            // Spacing
+            assertNotNull(resultParagraph.getPPr().getSpacing());
+            assertEquals(
+                    BigInteger.valueOf(120),
+                    resultParagraph.getPPr().getSpacing().getBefore());
+            assertEquals(
+                    BigInteger.valueOf(240),
+                    resultParagraph.getPPr().getSpacing().getAfter());
+        }
+
         private P findFirstParagraph(Tr row, int cellIndex) {
             Tc cell = (Tc) XmlUtils.unwrap(row.getContent().get(cellIndex));
             for (Object element : cell.getContent()) {
