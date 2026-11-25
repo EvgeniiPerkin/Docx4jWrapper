@@ -296,6 +296,34 @@ class TableBuilderTest {
         }
 
         @Test
+        @DisplayName("Сумма span превышает количество столбцов — IllegalStateException")
+        void build_columnSpansExceedColumnCount_throwsException() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder()
+                                    .text("Cell 0")
+                                    .build())
+                            .columnSpan(2)
+                            .build())
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder()
+                                    .text("Cell 1")
+                                    .build())
+                            .columnSpan(2)
+                            .build())
+                    .build();
+
+            assertThrows(IllegalStateException.class,
+                    () -> new TableBuilder()
+                            .add(row)
+                            .column(40.0)
+                            .column(30.0)
+                            .column(30.0)
+                            .build(),
+                    "Сумма columnSpan должна совпадать с количеством столбцов");
+        }
+
+        @Test
         @DisplayName("Две настройки столбцов и одна ячейка — IllegalStateException")
         void build_twoColumnsAndOneCell_throwsISE() {
             assertThrows(IllegalStateException.class,
