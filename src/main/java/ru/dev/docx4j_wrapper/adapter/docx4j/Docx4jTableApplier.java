@@ -270,12 +270,27 @@ public final class Docx4jTableApplier {
 
         List<TableCellContent> cells = rowContent.getCells();
 
-        for (int i = 0; i < cells.size(); i++) {
-            Tc cell = apply(cells.get(i));
+        int columnIndex = 0;
 
-            if (i < columns.size()) {
-                applyCellWidth(cell, columns.get(i).getWidth());
+        for (TableCellContent cellContent : cells) {
+            Tc cell = apply(cellContent);
+
+            int span = cellContent.getColumnSpan() == null
+                    ? 1
+                    : cellContent.getColumnSpan();
+
+            if (columnIndex < columns.size()) {
+                double totalWidth = 0;
+                for (int i = columnIndex;
+                        i < columnIndex + span && i < columns.size();
+                        i++) {
+                    totalWidth += columns.get(i).getWidth();
+                }
+
+                applyCellWidth(cell, totalWidth);
             }
+
+            columnIndex += span;
 
             row.getContent().add(cell);
         }
