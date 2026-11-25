@@ -1,6 +1,7 @@
 package ru.dev.docx4j_wrapper.builder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -209,6 +210,43 @@ class ContentBuilderTest {
             Jc jc = second.getPPr().getJc();
             assertNotNull(jc, "Jc should survive save/reload");
             assertEquals(JcEnumeration.RIGHT, jc.getVal());
+        }
+
+        @Test
+        @DisplayName("KeepNext сохраняется после save/reload")
+        void shouldPreserveKeepNextAfterReload() throws Exception {
+            builder.content()
+                    .add(new ParagraphBuilder()
+                            .text("Заголовок")
+                            .keepNext(true)
+                            .build())
+                    .add(new ParagraphBuilder()
+                            .text("Обычный абзац")
+                            .keepNext(false)
+                            .build());
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            P first = findParagraphByText(bodyContent, "Заголовок");
+            P second = findParagraphByText(bodyContent, "Обычный абзац");
+
+            assertNotNull(first);
+            assertNotNull(first.getPPr());
+            assertNotNull(first.getPPr().getKeepNext());
+            assertTrue(first.getPPr().getKeepNext().isVal());
+
+            assertNotNull(second);
+            assertNotNull(second.getPPr());
+            assertNotNull(second.getPPr().getKeepNext());
+            assertFalse(second.getPPr().getKeepNext().isVal());
         }
     }
 
