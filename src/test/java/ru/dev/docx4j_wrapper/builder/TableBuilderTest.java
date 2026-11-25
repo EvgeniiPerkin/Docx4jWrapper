@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 @DisplayName("TableBuilder")
@@ -358,6 +359,58 @@ class TableBuilderTest {
             assertEquals(2, table.getRows().size());
             assertEquals(1, table.getRows().get(0).getCells().size());
             assertEquals(3, table.getRows().get(1).getCells().size());
+        }
+
+        @Test
+        @DisplayName("Цепочка RESTART → CONTINUE → CONTINUE — успешно")
+        void build_verticalMergeRestartContinueContinue_succeeds() {
+            TableRowContent row1 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 0").build())
+                            .verticalMerge(CellVerticalMerge.RESTART)
+                            .build())
+                    .build();
+
+            TableRowContent row2 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 1").build())
+                            .verticalMerge(CellVerticalMerge.CONTINUE)
+                            .build())
+                    .build();
+
+            TableRowContent row3 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 2").build())
+                            .verticalMerge(CellVerticalMerge.CONTINUE)
+                            .build())
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row1)
+                    .add(row2)
+                    .add(row3)
+                    .column(100.0)
+                    .build();
+
+            assertEquals(3, table.getRows().size());
+        }
+
+        @Test
+        @DisplayName("CONTINUE в первой строке без RESTART — IllegalStateException")
+        void build_verticalMergeContinueWithoutRestart_throwsException() {
+            TableRowContent row1 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 0").build())
+                            .verticalMerge(CellVerticalMerge.CONTINUE)
+                            .build())
+                    .build();
+
+            assertThrows(IllegalStateException.class,
+                    () -> new TableBuilder()
+                            .add(row1)
+                            .column(100.0)
+                            .build(),
+                    "CONTINUE без предшествующего RESTART должно бросать IllegalStateException");
         }
     }
 
