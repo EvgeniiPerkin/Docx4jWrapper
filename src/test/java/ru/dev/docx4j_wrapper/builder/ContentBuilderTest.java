@@ -810,6 +810,77 @@ class ContentBuilderTest {
         }
 
         @Test
+        @DisplayName("Комбинированное объединение (columnSpan + vMerge) сохраняется после save/reload")
+        void shouldPreserveCombinedColumnAndVerticalMergeAfterReload() throws Exception {
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Cell 1").build())
+                    .columnSpan(2)
+                    .verticalMerge(CellVerticalMerge.RESTART)
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Cell 2").build())
+                    .columnSpan(2)
+                    .verticalMerge(CellVerticalMerge.CONTINUE)
+                    .build();
+
+            TableCellContent cell3 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Cell 3").build())
+                    .columnSpan(2)
+                    .verticalMerge(CellVerticalMerge.CONTINUE)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(new TableRowBuilder().add(cell1).build())
+                    .add(new TableRowBuilder().add(cell2).build())
+                    .add(new TableRowBuilder().add(cell3).build())
+                    .column(50.0)
+                    .column(50.0)
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+
+            Tr resultRow1 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            Tr resultRow2 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(1));
+            Tr resultRow3 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(2));
+
+            Tc firstCell = (Tc) XmlUtils.unwrap(resultRow1.getContent().get(0));
+            Tc secondCell = (Tc) XmlUtils.unwrap(resultRow2.getContent().get(0));
+            Tc thirdCell = (Tc) XmlUtils.unwrap(resultRow3.getContent().get(0));
+
+            // gridSpan = 2 для всех трёх ячеек
+            assertEquals(
+                    BigInteger.valueOf(2),
+                    firstCell.getTcPr().getGridSpan().getVal());
+            assertEquals(
+                    BigInteger.valueOf(2),
+                    secondCell.getTcPr().getGridSpan().getVal());
+            assertEquals(
+                    BigInteger.valueOf(2),
+                    thirdCell.getTcPr().getGridSpan().getVal());
+
+            // Значения vMerge
+            assertEquals("restart",
+                    firstCell.getTcPr().getVMerge().getVal());
+            assertEquals("continue",
+                    secondCell.getTcPr().getVMerge().getVal());
+            assertEquals("continue",
+                    thirdCell.getTcPr().getVMerge().getVal());
+        }
+
+        @Test
         @DisplayName("Настройки таблицы сохраняются после save/reload")
         void shouldPreserveTableSettingsAfterReload() throws Exception {
             TableContent table = new TableBuilder()
