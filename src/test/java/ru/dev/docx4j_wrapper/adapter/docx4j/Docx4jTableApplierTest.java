@@ -34,6 +34,7 @@ import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 @DisplayName("Docx4jTableApplier")
@@ -417,6 +418,26 @@ class Docx4jTableApplierTest {
         assertEquals(
                 BigInteger.valueOf(2),
                 cell.getTcPr().getGridSpan().getVal()
+        );
+    }
+
+    @Test
+    @DisplayName("vMerge RESTART")
+    void shouldApplyVerticalMergeRestart() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                CellVerticalMerge.RESTART
+        );
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(cell.getTcPr());
+        assertNotNull(cell.getTcPr().getVMerge());
+        assertEquals(
+                "restart",
+                cell.getTcPr().getVMerge().getVal()
         );
     }
 
