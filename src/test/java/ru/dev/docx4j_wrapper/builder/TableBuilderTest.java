@@ -470,6 +470,38 @@ class TableBuilderTest {
                             .build(),
                     "CONTINUE с другим columnSpan, чем RESTART, должно бросать IllegalStateException");
         }
+
+        @Test
+        @DisplayName("CONTINUE после строки без продолжения — IllegalStateException")
+        void build_verticalMergeChainInterrupted_throwsException() {
+            TableRowContent row1 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 0").build())
+                            .verticalMerge(CellVerticalMerge.RESTART)
+                            .build())
+                    .build();
+
+            TableRowContent row2 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 1").build())
+                            .build())
+                    .build();
+
+            TableRowContent row3 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 2").build())
+                            .verticalMerge(CellVerticalMerge.CONTINUE)
+                            .build())
+                    .build();
+
+            assertThrows(IllegalStateException.class,
+                    () -> new TableBuilder()
+                            .add(row1)
+                            .add(row2)
+                            .add(row3)
+                            .build(),
+                    "CONTINUE после строки без продолжения должно бросать IllegalStateException");
+        }
     }
 
     // =====================================================================
