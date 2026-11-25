@@ -412,6 +412,64 @@ class TableBuilderTest {
                             .build(),
                     "CONTINUE без предшествующего RESTART должно бросать IllegalStateException");
         }
+
+        @Test
+        @DisplayName("CONTINUE в другой логической колонке, чем RESTART — IllegalStateException")
+        void build_verticalMergeContinueInDifferentColumn_throwsException() {
+            TableRowContent row1 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 0").build())
+                            .verticalMerge(CellVerticalMerge.RESTART)
+                            .build())
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 1").build())
+                            .build())
+                    .build();
+
+            TableRowContent row2 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 2").build())
+                            .build())
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 3").build())
+                            .verticalMerge(CellVerticalMerge.CONTINUE)
+                            .build())
+                    .build();
+
+            assertThrows(IllegalStateException.class,
+                    () -> new TableBuilder()
+                            .add(row1)
+                            .add(row2)
+                            .build(),
+                    "CONTINUE в другой логической колонке, чем RESTART, должно бросать IllegalStateException");
+        }
+
+        @Test
+        @DisplayName("CONTINUE с другим columnSpan, чем RESTART — IllegalStateException")
+        void build_verticalMergeContinueWithDifferentColumnSpan_throwsException() {
+            TableRowContent row1 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 0").build())
+                            .columnSpan(2)
+                            .verticalMerge(CellVerticalMerge.RESTART)
+                            .build())
+                    .build();
+
+            TableRowContent row2 = new TableRowBuilder()
+                    .add(new TableCellBuilder()
+                            .add(new ParagraphBuilder().text("Cell 1").build())
+                            .columnSpan(1)
+                            .verticalMerge(CellVerticalMerge.CONTINUE)
+                            .build())
+                    .build();
+
+            assertThrows(IllegalStateException.class,
+                    () -> new TableBuilder()
+                            .add(row1)
+                            .add(row2)
+                            .build(),
+                    "CONTINUE с другим columnSpan, чем RESTART, должно бросать IllegalStateException");
+        }
     }
 
     // =====================================================================
