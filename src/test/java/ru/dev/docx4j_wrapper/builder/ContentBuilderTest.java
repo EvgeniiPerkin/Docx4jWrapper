@@ -632,6 +632,58 @@ class ContentBuilderTest {
         }
 
         @Test
+        @DisplayName("columnSpan сохраняется после save/reload")
+        void shouldPreserveColumnSpanAfterReload() throws Exception {
+            ParagraphContent paragraph1 = new ParagraphBuilder()
+                    .text("Cell 1")
+                    .build();
+
+            ParagraphContent paragraph2 = new ParagraphBuilder()
+                    .text("Cell 2")
+                    .build();
+
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(paragraph1)
+                    .columnSpan(2)
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(paragraph2)
+                    .build();
+
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell1)
+                    .add(cell2)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row)
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            Tc resultCell1 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(0));
+
+            assertNotNull(resultCell1.getTcPr());
+            assertNotNull(resultCell1.getTcPr().getGridSpan());
+            assertEquals(
+                    BigInteger.valueOf(2),
+                    resultCell1.getTcPr().getGridSpan().getVal());
+        }
+
+        @Test
         @DisplayName("Настройки таблицы сохраняются после save/reload")
         void shouldPreserveTableSettingsAfterReload() throws Exception {
             TableContent table = new TableBuilder()
