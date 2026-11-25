@@ -1,13 +1,17 @@
 package ru.dev.docx4j_wrapper.builder;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
+import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.TableSettings;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 public final class TableBuilder {
@@ -83,6 +87,8 @@ public final class TableBuilder {
             }
         }
 
+        validateVerticalMerges(rows);
+
         TableSettings settings = new TableSettings(
                 width,
                 alignment,
@@ -90,5 +96,46 @@ public final class TableBuilder {
         );
 
         return new TableContent(rows, settings, columns);
+    }
+
+    private void validateVerticalMerges(List<TableRowContent> rows) {
+        // Активные объединения предыдущей строки:
+        // логическая начальная колонка -> columnSpan.
+        // Донорами для CONTINUE могут быть только ячейки RESTART/CONTINUE
+        // предыдущей строки, поэтому набор пересобирается на каждой строке.
+        Map<Integer, Integer> activeMerges = new HashMap<>();
+
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+            List<TableCellContent> cells = rows.get(rowIndex).getCells();
+
+            Map<Integer, Integer> currentMerges = new HashMap<>();
+            int logicalColumn = 0;
+
+            for (TableCellContent cell : cells) {
+                int span = cell.getColumnSpan() == null
+                        ? 1
+                        : cell.getColumnSpan();
+                CellVerticalMerge merge = cell.getVerticalMerge();
+
+                if (merge == CellVerticalMerge.CONTINUE) {
+                    Integer previousSpan = activeMerges.get(logicalColumn);
+
+                    if (previousSpan == null || previousSpan != span) {
+                        throw new IllegalStateException(
+                                "CONTINUE cell at row " + rowIndex
+                                        + ", column " + logicalColumn
+                                        + " has no matching merge in the previous row");
+                    }
+
+                    currentMerges.put(logicalColumn, span);
+                } else if (merge == CellVerticalMerge.RESTART) {
+                    currentMerges.put(logicalColumn, span);
+                }
+
+                logicalColumn += span;
+            }
+
+            activeMerges = currentMerges;
+        }
     }
 }
