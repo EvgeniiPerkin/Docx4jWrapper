@@ -6,28 +6,38 @@ import java.util.List;
 import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 
 public final class TableCellContent implements ContentBlock {
 
     private final List<ContentBlock> content;
     private final CellVerticalAlignment verticalAlignment;
+    private final CellVerticalMerge verticalMerge;
     private final Integer columnSpan;
 
     public TableCellContent(List<ContentBlock> content) {
-        this(content, null, null);
+        this(content, null, null, null);
     }
 
     public TableCellContent(
         List<ContentBlock> content,
         CellVerticalAlignment verticalAlignment) {
 
-        this(content, verticalAlignment, null);
+        this(content, verticalAlignment, null, null);
     }
 
     public TableCellContent(
             List<ContentBlock> content,
             CellVerticalAlignment verticalAlignment,
             Integer columnSpan) {
+        this(content, verticalAlignment, columnSpan, null);
+    }
+
+    public TableCellContent(
+            List<ContentBlock> content,
+            CellVerticalAlignment verticalAlignment,
+            Integer columnSpan,
+            CellVerticalMerge verticalMerge) {
         
         Objects.requireNonNull(content, "Content must not be null");
 
@@ -38,6 +48,7 @@ public final class TableCellContent implements ContentBlock {
         this.content = Collections.unmodifiableList(new ArrayList<>(content));
         this.verticalAlignment = verticalAlignment;
         this.columnSpan = columnSpan;
+        this.verticalMerge = verticalMerge;
     }
 
     public List<ContentBlock> getContent() {
@@ -50,5 +61,9 @@ public final class TableCellContent implements ContentBlock {
     
     public Integer getColumnSpan() {
         return columnSpan;
+    }
+
+    public CellVerticalMerge getVerticalMerge() {
+        return verticalMerge;
     }
 }
