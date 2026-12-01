@@ -8,6 +8,7 @@ import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
@@ -29,6 +30,7 @@ import org.docx4j.wml.TblPr;
 import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Tr;
+import org.docx4j.wml.TcMar;
 import org.docx4j.wml.TcPr;
 import org.docx4j.wml.TcPrInner;
 
@@ -72,6 +74,8 @@ public final class Docx4jTableApplier {
         }
 
         applyVerticalMerge(cell, cellContent.getVerticalMerge());
+
+        applyCellMargins(cell, cellContent.getMargins());
 
         for (ContentBlock block : cellContent.getContent()) {
             cell.getContent().add(contentApplier.apply(block));
@@ -323,6 +327,46 @@ public final class Docx4jTableApplier {
         }
 
         tcPr.setVMerge(vMerge);
+    }
+
+    private void applyCellMargins(Tc cell, CellMargins margins) {
+        if (margins == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TcPr tcPr = cell.getTcPr();
+        if (tcPr == null) {
+            tcPr = factory.createTcPr();
+            cell.setTcPr(tcPr);
+        }
+
+        TcMar tcMar = tcPr.getTcMar();
+        if (tcMar == null) {
+            tcMar = factory.createTcMar();
+            tcPr.setTcMar(tcMar);
+        }
+
+        if (margins.getTop() != null) {
+            tcMar.setTop(createMarginWidth(factory, margins.getTop()));
+        }
+        if (margins.getRight() != null) {
+            tcMar.setRight(createMarginWidth(factory, margins.getRight()));
+        }
+        if (margins.getBottom() != null) {
+            tcMar.setBottom(createMarginWidth(factory, margins.getBottom()));
+        }
+        if (margins.getLeft() != null) {
+            tcMar.setLeft(createMarginWidth(factory, margins.getLeft()));
+        }
+    }
+
+    private TblWidth createMarginWidth(ObjectFactory factory, BigInteger value) {
+        TblWidth width = factory.createTblWidth();
+        width.setType(TblWidth.TYPE_DXA);
+        width.setW(value);
+        return width;
     }
 
     private void applyVerticalAlignment(Tc cell, CellVerticalAlignment alignment) {
