@@ -10,6 +10,7 @@ import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
+import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
@@ -124,6 +125,7 @@ public final class Docx4jTableApplier {
             applyAlignment(table, tableContent.getSettings().getAlignment());
             applyBorders(table, tableContent.getSettings().getBorders());
             applyTableIndent(table, tableContent.getSettings().getIndent());
+            applyCellSpacing(table, tableContent.getSettings().getCellSpacing());
         }
         
         applyColumns(table, tableContent.getColumns());
@@ -236,6 +238,26 @@ public final class Docx4jTableApplier {
         tblInd.setType(TblWidth.TYPE_DXA);
 
         tblPr.setTblInd(tblInd);
+    }
+
+    private void applyCellSpacing(Tbl table, TableCellSpacing cellSpacing) {
+        if (cellSpacing == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TblPr tblPr = table.getTblPr();
+        if (tblPr == null) {
+            tblPr = factory.createTblPr();
+            table.setTblPr(tblPr);
+        }
+
+        TblWidth tblCellSpacing = factory.createTblWidth();
+        tblCellSpacing.setW(cellSpacing.getValue());
+        tblCellSpacing.setType(TblWidth.TYPE_DXA);
+
+        tblPr.setTblCellSpacing(tblCellSpacing);
     }
 
     private CTBorder createBorder(
