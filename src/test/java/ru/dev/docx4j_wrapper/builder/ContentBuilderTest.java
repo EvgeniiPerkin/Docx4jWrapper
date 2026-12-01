@@ -28,6 +28,7 @@ import org.docx4j.wml.PPr;
 import org.docx4j.wml.UnderlineEnumeration;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
+import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.STBorder;
 import org.docx4j.wml.STHeightRule;
 import org.docx4j.wml.STVerticalJc;
@@ -57,6 +58,7 @@ import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
+import ru.dev.docx4j_wrapper.settings.TableBorders;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
@@ -1004,6 +1006,70 @@ class ContentBuilderTest {
             assertNotNull(properties.getTblCellSpacing());
             assertEquals(BigInteger.valueOf(120), properties.getTblCellSpacing().getW());
             assertEquals(TblWidth.TYPE_DXA, properties.getTblCellSpacing().getType());
+        }
+
+        @Test
+        @DisplayName("Индивидуальные границы сохраняются после save/reload")
+        void shouldPreserveIndividualBordersAfterReload() throws Exception {
+            TableContent table = new TableBuilder()
+                    .tableBorders(new TableBorders(
+                            true, false, true, false, true, false))
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Тестовая ячейка")
+                                            .build())
+                                    .build())
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            TblPr properties = resultTable.getTblPr();
+            TblBorders borders = properties.getTblBorders();
+
+            assertNotNull(borders);
+
+            CTBorder top = borders.getTop();
+            assertNotNull(top);
+            assertEquals(STBorder.SINGLE, top.getVal());
+            assertEquals(BigInteger.valueOf(4), top.getSz());
+            assertEquals("000000", top.getColor());
+
+            CTBorder bottom = borders.getBottom();
+            assertNotNull(bottom);
+            assertEquals(STBorder.NONE, bottom.getVal());
+
+            CTBorder left = borders.getLeft();
+            assertNotNull(left);
+            assertEquals(STBorder.SINGLE, left.getVal());
+            assertEquals(BigInteger.valueOf(4), left.getSz());
+            assertEquals("000000", left.getColor());
+
+            CTBorder right = borders.getRight();
+            assertNotNull(right);
+            assertEquals(STBorder.NONE, right.getVal());
+
+            CTBorder insideH = borders.getInsideH();
+            assertNotNull(insideH);
+            assertEquals(STBorder.SINGLE, insideH.getVal());
+            assertEquals(BigInteger.valueOf(4), insideH.getSz());
+            assertEquals("000000", insideH.getColor());
+
+            CTBorder insideV = borders.getInsideV();
+            assertNotNull(insideV);
+            assertEquals(STBorder.NONE, insideV.getVal());
         }
 
         @Test
