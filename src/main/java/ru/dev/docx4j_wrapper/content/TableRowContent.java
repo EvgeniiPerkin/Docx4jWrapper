@@ -11,12 +11,20 @@ public final class TableRowContent implements ContentBlock {
 
     private final List<TableCellContent> cells;
     private final RowHeight height;
+    private final Boolean repeatHeader;
 
     public TableRowContent(List<TableCellContent> cells) {
-        this(cells, null);
+        this(cells, null, null);
     }
 
     public TableRowContent(List<TableCellContent> cells, RowHeight height) {
+        this(cells, height, null);
+    }
+
+    public TableRowContent(
+            List<TableCellContent> cells,
+            RowHeight height,
+            Boolean repeatHeader) {
 
         Objects.requireNonNull(cells, "Cells must not be null");
 
@@ -26,6 +34,7 @@ public final class TableRowContent implements ContentBlock {
 
         this.cells = Collections.unmodifiableList(new ArrayList<>(cells));
         this.height = height;
+        this.repeatHeader = repeatHeader;
     }
 
     public List<TableCellContent> getCells() {
@@ -34,5 +43,9 @@ public final class TableRowContent implements ContentBlock {
 
     public RowHeight getHeight() {
         return height;
+    }
+
+    public Boolean getRepeatHeader() {
+        return repeatHeader;
     }
 }

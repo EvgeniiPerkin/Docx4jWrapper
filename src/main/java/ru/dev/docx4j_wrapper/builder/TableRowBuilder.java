@@ -12,6 +12,7 @@ public final class TableRowBuilder {
 
     private final List<TableCellContent> cells = new ArrayList<>();
     private RowHeight height;
+    private Boolean repeatHeader;
 
     public TableRowBuilder add(TableCellContent cell) {
         Objects.requireNonNull(cell, "TableCellContent must not be null");
@@ -24,7 +25,12 @@ public final class TableRowBuilder {
         return this;
     }
 
+    public TableRowBuilder repeatHeader(boolean repeatHeader) {
+        this.repeatHeader = repeatHeader;
+        return this;
+    }
+
     public TableRowContent build() {
-        return new TableRowContent(cells, height);
+        return new TableRowContent(cells, height, repeatHeader);
     }
 }
