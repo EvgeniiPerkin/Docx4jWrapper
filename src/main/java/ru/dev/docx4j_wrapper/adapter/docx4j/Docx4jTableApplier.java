@@ -11,6 +11,7 @@ import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
+import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
@@ -122,6 +123,7 @@ public final class Docx4jTableApplier {
             applyWidth(table, tableContent.getSettings().getWidth());
             applyAlignment(table, tableContent.getSettings().getAlignment());
             applyBorders(table, tableContent.getSettings().getBorders());
+            applyTableIndent(table, tableContent.getSettings().getIndent());
         }
         
         applyColumns(table, tableContent.getColumns());
@@ -214,6 +216,26 @@ public final class Docx4jTableApplier {
         tblBorders.setInsideV(createBorder(factory, borders));
 
         tblPr.setTblBorders(tblBorders);
+    }
+
+    private void applyTableIndent(Tbl table, TableIndent indent) {
+        if (indent == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TblPr tblPr = table.getTblPr();
+        if (tblPr == null) {
+            tblPr = factory.createTblPr();
+            table.setTblPr(tblPr);
+        }
+
+        TblWidth tblInd = factory.createTblWidth();
+        tblInd.setW(indent.getValue());
+        tblInd.setType(TblWidth.TYPE_DXA);
+
+        tblPr.setTblInd(tblInd);
     }
 
     private CTBorder createBorder(
