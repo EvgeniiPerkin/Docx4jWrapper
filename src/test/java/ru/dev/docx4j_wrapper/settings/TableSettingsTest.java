@@ -107,4 +107,40 @@ public class TableSettingsTest {
 
         assertNull(settings.getCellSpacing());
     }
+
+    @Test
+    @DisplayName("Сохраняет индивидуальные границы таблицы")
+    void shouldStoreTableBorders() {
+        TableBorders tableBorders = new TableBorders(
+                true, false, null, true, null, false);
+
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true,
+                null,
+                null,
+                tableBorders
+        );
+
+        assertEquals(tableBorders, settings.getTableBorders());
+        assertEquals(Boolean.TRUE, settings.getTableBorders().getTop());
+        assertEquals(Boolean.FALSE, settings.getTableBorders().getBottom());
+        assertNull(settings.getTableBorders().getLeft());
+        assertEquals(Boolean.TRUE, settings.getTableBorders().getRight());
+        assertNull(settings.getTableBorders().getInsideH());
+        assertEquals(Boolean.FALSE, settings.getTableBorders().getInsideV());
+    }
+
+    @Test
+    @DisplayName("Старый конструктор возвращает null для индивидуальных границ")
+    void oldConstructor_returnsNullTableBorders() {
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true
+        );
+
+        assertNull(settings.getTableBorders());
+    }
 }

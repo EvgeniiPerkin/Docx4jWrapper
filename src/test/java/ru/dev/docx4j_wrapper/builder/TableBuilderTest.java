@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.TableBorders;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
@@ -223,6 +224,57 @@ class TableBuilderTest {
             assertThrows(NullPointerException.class,
                     () -> new TableBuilder().cellSpacing(null),
                     "cellSpacing(null) should throw NullPointerException");
+        }
+    }
+
+    @Nested
+    @DisplayName("Индивидуальные границы таблицы")
+    class IndividualBorders {
+
+        @Test
+        @DisplayName("build() сохраняет заданные границы")
+        void build_tableBorders_preserved() {
+            TableBorders tableBorders = new TableBorders(
+                    true, false, null, true, null, false);
+
+            TableContent table = new TableBuilder()
+                    .tableBorders(tableBorders)
+                    .build();
+
+            assertEquals(tableBorders, table.getSettings().getTableBorders());
+            assertEquals(Boolean.TRUE, table.getSettings().getTableBorders().getTop());
+            assertEquals(Boolean.FALSE, table.getSettings().getTableBorders().getBottom());
+            assertNull(table.getSettings().getTableBorders().getLeft());
+            assertEquals(Boolean.TRUE, table.getSettings().getTableBorders().getRight());
+            assertNull(table.getSettings().getTableBorders().getInsideH());
+            assertEquals(Boolean.FALSE, table.getSettings().getTableBorders().getInsideV());
+        }
+
+        @Test
+        @DisplayName("По умолчанию индивидуальные границы не заданы")
+        void build_withoutTableBorders_nullByDefault() {
+            TableContent table = new TableBuilder().build();
+
+            assertNull(table.getSettings().getTableBorders());
+        }
+
+        @Test
+        @DisplayName("tableBorders(null) → NullPointerException")
+        void tableBorders_null_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableBuilder().tableBorders(null),
+                    "tableBorders(null) should throw NullPointerException");
+        }
+
+        @Test
+        @DisplayName("Старый вызов borders(true) по-прежнему работает")
+        void build_oldBordersStillWorks() {
+            TableContent table = new TableBuilder()
+                    .borders(true)
+                    .build();
+
+            assertEquals(true, table.getSettings().getBorders());
+            assertNull(table.getSettings().getTableBorders());
         }
     }
 
