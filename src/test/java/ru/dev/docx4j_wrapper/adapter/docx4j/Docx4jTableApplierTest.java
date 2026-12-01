@@ -44,6 +44,7 @@ import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
+import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
@@ -273,6 +274,56 @@ class Docx4jTableApplierTest {
         assertNotNull(tblInd);
         assertEquals(BigInteger.valueOf(720), tblInd.getW());
         assertEquals(TblWidth.TYPE_DXA, tblInd.getType());
+    }
+
+    @Test
+    @DisplayName("Интервал между ячейками записывается в TblPr")
+    void shouldApplyCellSpacing() {
+        TableContent content = new TableBuilder()
+                .cellSpacing(new TableCellSpacing(BigInteger.valueOf(120)))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        TblWidth spacing = table.getTblPr().getTblCellSpacing();
+
+        assertNotNull(spacing);
+        assertEquals(BigInteger.valueOf(120), spacing.getW());
+        assertEquals(TblWidth.TYPE_DXA, spacing.getType());
+    }
+
+    @Test
+    @DisplayName("Без интервала tblCellSpacing не записывается")
+    void shouldNotWriteCellSpacingWhenNull() {
+        TableContent content = new TableBuilder()
+                .width(80)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(table.getTblPr());
+        assertNull(table.getTblPr().getTblCellSpacing());
+    }
+
+    @Test
+    @DisplayName("Интервал сохраняется вместе с отступом таблицы")
+    void shouldCoexistWithTableIndent() {
+        TableContent content = new TableBuilder()
+                .indent(new TableIndent(BigInteger.valueOf(720)))
+                .cellSpacing(new TableCellSpacing(BigInteger.valueOf(120)))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblPr tblPr = table.getTblPr();
+
+        assertNotNull(tblPr);
+        assertNotNull(tblPr.getTblInd());
+        assertNotNull(tblPr.getTblCellSpacing());
+
+        assertEquals(BigInteger.valueOf(720), tblPr.getTblInd().getW());
+        assertEquals(TblWidth.TYPE_DXA, tblPr.getTblInd().getType());
+        assertEquals(BigInteger.valueOf(120), tblPr.getTblCellSpacing().getW());
+        assertEquals(TblWidth.TYPE_DXA, tblPr.getTblCellSpacing().getType());
     }
 
     @Test
