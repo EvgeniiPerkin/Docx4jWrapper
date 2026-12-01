@@ -44,6 +44,7 @@ import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
+import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
@@ -256,6 +257,55 @@ class Docx4jTableApplierTest {
 
         assertEquals(STBorder.SINGLE, borders.getTop().getVal());
         assertEquals(STBorder.SINGLE, borders.getInsideH().getVal());
+    }
+
+    @Test
+    @DisplayName("Отступ таблицы записывается в TblPr")
+    void shouldApplyTableIndent() {
+        TableContent content = new TableBuilder()
+                .indent(new TableIndent(BigInteger.valueOf(720)))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        TblWidth tblInd = table.getTblPr().getTblInd();
+
+        assertNotNull(tblInd);
+        assertEquals(BigInteger.valueOf(720), tblInd.getW());
+        assertEquals(TblWidth.TYPE_DXA, tblInd.getType());
+    }
+
+    @Test
+    @DisplayName("Без отступа и других настроек TblPr не создаётся")
+    void shouldNotCreateTblPrWhenIndentIsNull() {
+        TableContent content = new TableBuilder().build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        assertNull(table.getTblPr());
+    }
+
+    @Test
+    @DisplayName("Отступ сохраняется вместе с другими настройками таблицы")
+    void shouldPreserveOtherTblPrPropertiesWhenApplyingIndent() {
+        TableContent content = new TableBuilder()
+                .width(80)
+                .alignment(TableAlignment.CENTER)
+                .borders(true)
+                .indent(new TableIndent(BigInteger.valueOf(720)))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblPr tblPr = table.getTblPr();
+
+        assertNotNull(tblPr);
+        assertNotNull(tblPr.getTblW());
+        assertNotNull(tblPr.getJc());
+        assertNotNull(tblPr.getTblBorders());
+        assertNotNull(tblPr.getTblInd());
+
+        assertEquals(BigInteger.valueOf(720), tblPr.getTblInd().getW());
+        assertEquals(TblWidth.TYPE_DXA, tblPr.getTblInd().getType());
     }
 
     @Test
