@@ -13,8 +13,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.settings.CellMargins;
+import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 
 /**
  * Тесты моделей таблицы: TableContent, TableRowContent, TableCellContent.
@@ -170,6 +172,30 @@ class TableContentTest {
 
             assertThrows(UnsupportedOperationException.class,
                     () -> row.getCells().add(createCell()));
+        }
+
+        @Test
+        @DisplayName("Сохраняет заданную высоту строки")
+        void shouldStoreHeight() {
+            RowHeight height = new RowHeight(
+                    BigInteger.valueOf(500),
+                    RowHeightRule.EXACT);
+
+            TableRowContent row = new TableRowContent(
+                    List.of(createCell()),
+                    height);
+
+            assertEquals(height, row.getHeight());
+            assertEquals(BigInteger.valueOf(500), row.getHeight().getValue());
+            assertEquals(RowHeightRule.EXACT, row.getHeight().getRule());
+        }
+
+        @Test
+        @DisplayName("Высота не задана по умолчанию")
+        void shouldHaveNullHeightByDefault() {
+            TableRowContent row = new TableRowContent(List.of(createCell()));
+
+            assertNull(row.getHeight());
         }
     }
 

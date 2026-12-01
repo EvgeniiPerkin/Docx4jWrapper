@@ -2,8 +2,11 @@ package ru.dev.docx4j_wrapper.builder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigInteger;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -12,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.RowHeight;
+import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 
 @DisplayName("TableRowBuilder")
 class TableRowBuilderTest {
@@ -71,7 +76,51 @@ class TableRowBuilderTest {
     }
 
     // =====================================================================
-    // 3. Некорректные аргументы
+    // 3. Высота строки
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Высота строки")
+    class Height {
+
+        @Test
+        @DisplayName("height(...) сохраняется в модели")
+        void build_height_preserved() {
+            RowHeight height = new RowHeight(
+                    BigInteger.valueOf(500),
+                    RowHeightRule.EXACT);
+
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .height(height)
+                    .build();
+
+            assertEquals(height, row.getHeight());
+            assertEquals(BigInteger.valueOf(500), row.getHeight().getValue());
+            assertEquals(RowHeightRule.EXACT, row.getHeight().getRule());
+        }
+
+        @Test
+        @DisplayName("Высота не задана по умолчанию")
+        void build_withoutHeight_nullByDefault() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .build();
+
+            assertNull(row.getHeight());
+        }
+
+        @Test
+        @DisplayName("height(null) → NullPointerException")
+        void heightNull_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableRowBuilder().height(null),
+                    "height(null) should throw NullPointerException");
+        }
+    }
+
+    // =====================================================================
+    // 4. Некорректные аргументы
     // =====================================================================
 
     @Nested
