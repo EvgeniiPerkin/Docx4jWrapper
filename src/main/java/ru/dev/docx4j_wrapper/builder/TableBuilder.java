@@ -10,6 +10,7 @@ import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
+import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.TableSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
@@ -18,6 +19,7 @@ public final class TableBuilder {
     private Double width;
     private TableAlignment alignment;
     private Boolean borders;
+    private TableIndent indent;
 
     private final List<TableRowContent> rows = new ArrayList<>();
     private final List<TableColumnSettings> columns = new ArrayList<>();
@@ -46,6 +48,11 @@ public final class TableBuilder {
 
     public TableBuilder borders(boolean borders) {
         this.borders = borders;
+        return this;
+    }
+
+    public TableBuilder indent(TableIndent indent) {
+        this.indent = Objects.requireNonNull(indent, "indent");
         return this;
     }
 
@@ -92,7 +99,8 @@ public final class TableBuilder {
         TableSettings settings = new TableSettings(
                 width,
                 alignment,
-                borders
+                borders,
+                indent
         );
 
         return new TableContent(rows, settings, columns);
