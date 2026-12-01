@@ -19,6 +19,7 @@ import jakarta.xml.bind.JAXBElement;
 import org.docx4j.XmlUtils;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.CTHeight;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
@@ -27,6 +28,7 @@ import org.docx4j.wml.UnderlineEnumeration;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.STBorder;
+import org.docx4j.wml.STHeightRule;
 import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
@@ -38,6 +40,7 @@ import org.docx4j.wml.Tc;
 import org.docx4j.wml.TcMar;
 import org.docx4j.wml.Text;
 import org.docx4j.wml.Tr;
+import org.docx4j.wml.TrPr;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -52,11 +55,13 @@ import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
@@ -1347,6 +1352,104 @@ class ContentBuilderTest {
             assertNull(tcMar2.getRight());
             assertNull(tcMar2.getBottom());
             assertNull(tcMar2.getLeft());
+        }
+
+        @Test
+        @DisplayName("Высота строки сохраняется после save/reload")
+        void shouldPreserveRowHeightAfterReload() throws Exception {
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Row 1").build())
+                    .build();
+            TableRowContent row1 = new TableRowBuilder()
+                    .add(cell1)
+                    .height(new RowHeight(
+                            BigInteger.valueOf(500), RowHeightRule.EXACT))
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Row 2").build())
+                    .build();
+            TableRowContent row2 = new TableRowBuilder()
+                    .add(cell2)
+                    .height(new RowHeight(
+                            BigInteger.valueOf(600), RowHeightRule.AT_LEAST))
+                    .build();
+
+            TableCellContent cell3 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Row 3").build())
+                    .build();
+            TableRowContent row3 = new TableRowBuilder()
+                    .add(cell3)
+                    .height(new RowHeight(
+                            BigInteger.valueOf(700), RowHeightRule.AUTO))
+                    .build();
+
+            TableCellContent cell4 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Row 4").build())
+                    .build();
+            TableRowContent row4 = new TableRowBuilder()
+                    .add(cell4)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row1)
+                    .add(row2)
+                    .add(row3)
+                    .add(row4)
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            assertEquals(4, resultTable.getContent().size());
+
+            // Строка 1: 500 twips, EXACT
+            Tr r1 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            CTHeight h1 = extractTrHeight(r1);
+            assertNotNull(h1);
+            assertEquals(BigInteger.valueOf(500), h1.getVal());
+            assertEquals(STHeightRule.EXACT, h1.getHRule());
+
+            // Строка 2: 600 twips, AT_LEAST
+            Tr r2 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(1));
+            CTHeight h2 = extractTrHeight(r2);
+            assertNotNull(h2);
+            assertEquals(BigInteger.valueOf(600), h2.getVal());
+            assertEquals(STHeightRule.AT_LEAST, h2.getHRule());
+
+            // Строка 3: 700 twips, AUTO
+            Tr r3 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(2));
+            CTHeight h3 = extractTrHeight(r3);
+            assertNotNull(h3);
+            assertEquals(BigInteger.valueOf(700), h3.getVal());
+            assertEquals(STHeightRule.AUTO, h3.getHRule());
+
+            // Строка 4: без высоты — trHeight отсутствует
+            Tr r4 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(3));
+            assertNull(extractTrHeight(r4));
+        }
+
+        private CTHeight extractTrHeight(Tr row) {
+            TrPr trPr = row.getTrPr();
+            if (trPr == null) {
+                return null;
+            }
+            for (JAXBElement<?> element : trPr.getCnfStyleOrDivIdOrGridBefore()) {
+                if ("trHeight".equals(element.getName().getLocalPart())) {
+                    return (CTHeight) element.getValue();
+                }
+            }
+            return null;
         }
 
         private P findFirstParagraph(Tr row, int cellIndex) {
