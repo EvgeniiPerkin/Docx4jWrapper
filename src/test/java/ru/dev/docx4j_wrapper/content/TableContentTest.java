@@ -216,6 +216,40 @@ class TableContentTest {
 
             assertNull(row.getRepeatHeader());
         }
+
+        @Test
+        @DisplayName("Сохраняет заданный cantSplit")
+        void shouldStoreCantSplit() {
+            TableRowContent row = new TableRowContent(
+                    List.of(createCell()),
+                    null,
+                    null,
+                    true);
+
+            assertEquals(Boolean.TRUE, row.getCantSplit());
+        }
+
+        @Test
+        @DisplayName("Старые конструкторы сохраняют обратную совместимость (cantSplit == null)")
+        void oldConstructors_keepBackwardCompatibility() {
+            RowHeight height = new RowHeight(
+                    BigInteger.valueOf(500),
+                    RowHeightRule.EXACT);
+
+            // 1-arg
+            TableRowContent oneArg = new TableRowContent(List.of(createCell()));
+            assertNull(oneArg.getCantSplit());
+
+            // 2-arg
+            TableRowContent twoArg = new TableRowContent(
+                    List.of(createCell()), height);
+            assertNull(twoArg.getCantSplit());
+
+            // 3-arg
+            TableRowContent threeArg = new TableRowContent(
+                    List.of(createCell()), height, true);
+            assertNull(threeArg.getCantSplit());
+        }
     }
 
     // =====================================================================

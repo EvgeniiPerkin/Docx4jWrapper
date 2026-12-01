@@ -161,6 +161,47 @@ class TableRowBuilderTest {
     }
 
     // =====================================================================
+    // 3.6. Запрет разрыва строки
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Запрет разрыва строки")
+    class CantSplit {
+
+        @Test
+        @DisplayName("cantSplit(true) сохраняется в модели")
+        void build_cantSplitTrue_preserved() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .cantSplit(true)
+                    .build();
+
+            assertEquals(Boolean.TRUE, row.getCantSplit());
+        }
+
+        @Test
+        @DisplayName("cantSplit(false) сохраняется в модели")
+        void build_cantSplitFalse_preserved() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .cantSplit(false)
+                    .build();
+
+            assertEquals(Boolean.FALSE, row.getCantSplit());
+        }
+
+        @Test
+        @DisplayName("cantSplit не задан по умолчанию")
+        void build_withoutCantSplit_nullByDefault() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .build();
+
+            assertNull(row.getCantSplit());
+        }
+    }
+
+    // =====================================================================
     // 4. Некорректные аргументы
     // =====================================================================
 
