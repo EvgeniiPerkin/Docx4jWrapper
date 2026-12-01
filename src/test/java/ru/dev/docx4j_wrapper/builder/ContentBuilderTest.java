@@ -57,6 +57,7 @@ import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
+import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
@@ -968,6 +969,41 @@ class ContentBuilderTest {
             assertNotNull(properties.getTblInd());
             assertEquals(BigInteger.valueOf(720), properties.getTblInd().getW());
             assertEquals(TblWidth.TYPE_DXA, properties.getTblInd().getType());
+        }
+
+        @Test
+        @DisplayName("Интервал между ячейками сохраняется после save/reload")
+        void shouldPreserveCellSpacingAfterReload() throws Exception {
+            TableContent table = new TableBuilder()
+                    .cellSpacing(new TableCellSpacing(BigInteger.valueOf(120)))
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Тестовая ячейка")
+                                            .build())
+                                    .build())
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            TblPr properties = resultTable.getTblPr();
+
+            assertNotNull(properties);
+            assertNotNull(properties.getTblCellSpacing());
+            assertEquals(BigInteger.valueOf(120), properties.getTblCellSpacing().getW());
+            assertEquals(TblWidth.TYPE_DXA, properties.getTblCellSpacing().getType());
         }
 
         @Test
