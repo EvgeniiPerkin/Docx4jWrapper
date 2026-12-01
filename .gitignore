@@ -33,3 +33,8 @@ replay_pid*
 /.mvn
 
 .pi-lsp.json
+
+# Local configuration and secrets
+.env
+application-local.properties
+application-local.yml
