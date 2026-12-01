@@ -4,16 +4,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Method;
 import java.math.BigInteger;
 import java.util.List;
 
+import jakarta.xml.bind.JAXBElement;
+
+import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTBorder;
+import org.docx4j.wml.CTHeight;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
 import org.docx4j.wml.STBorder;
+import org.docx4j.wml.STHeightRule;
 import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
@@ -23,6 +30,7 @@ import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.TcMar;
 import org.docx4j.wml.Tr;
+import org.docx4j.wml.TrPr;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -35,8 +43,10 @@ import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
+import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
+import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 @DisplayName("Docx4jTableApplier")
@@ -592,6 +602,98 @@ class Docx4jTableApplierTest {
                 assertNotSame(all.get(i), all.get(j));
             }
         }
+    }
+
+    @Test
+    @DisplayName("Высота строки: правило AUTO")
+    void shouldApplyRowHeightAuto() {
+        assertRowHeight(RowHeightRule.AUTO, STHeightRule.AUTO);
+    }
+
+    @Test
+    @DisplayName("Высота строки: правило AT_LEAST")
+    void shouldApplyRowHeightAtLeast() {
+        assertRowHeight(RowHeightRule.AT_LEAST, STHeightRule.AT_LEAST);
+    }
+
+    @Test
+    @DisplayName("Высота строки: правило EXACT")
+    void shouldApplyRowHeightExact() {
+        assertRowHeight(RowHeightRule.EXACT, STHeightRule.EXACT);
+    }
+
+    @Test
+    @DisplayName("TrPr не создаётся, когда RowHeight == null")
+    void shouldNotCreateTrPrWhenHeightAbsent() {
+        TableRowContent rowContent = new TableRowBuilder().build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNull(row.getTrPr());
+    }
+
+    @Test
+    @DisplayName("Существующий TrPr дополняется, а не заменяется")
+    void shouldSupplementExistingTrPr() throws Exception {
+        Docx4jTableApplier applier = new Docx4jTableApplier();
+        org.docx4j.wml.ObjectFactory factory =
+                org.docx4j.jaxb.Context.getWmlObjectFactory();
+
+        Tr row = factory.createTr();
+
+        // Предварительно заполняем TrPr чужим свойством строки (cantSplit).
+        TrPr existingTrPr = factory.createTrPr();
+        BooleanDefaultTrue cantSplit = factory.createBooleanDefaultTrue();
+        existingTrPr.getCnfStyleOrDivIdOrGridBefore()
+                .add(factory.createCTTrPrBaseCantSplit(cantSplit));
+        row.setTrPr(existingTrPr);
+
+        RowHeight height = new RowHeight(
+                BigInteger.valueOf(600), RowHeightRule.EXACT);
+
+        Method applyRowHeight = Docx4jTableApplier.class.getDeclaredMethod(
+                "applyRowHeight", Tr.class, RowHeight.class);
+        applyRowHeight.setAccessible(true);
+        applyRowHeight.invoke(applier, row, height);
+
+        // TrPr не заменён — тот же объект.
+        assertSame(existingTrPr, row.getTrPr());
+
+        // Чужое свойство сохранено, высота добавлена рядом.
+        List<JAXBElement<?>> items = row.getTrPr().getCnfStyleOrDivIdOrGridBefore();
+        assertEquals(2, items.size());
+        assertEquals("cantSplit", items.get(0).getName().getLocalPart());
+        assertEquals("trHeight", items.get(1).getName().getLocalPart());
+
+        CTHeight applied = extractTrHeight(row.getTrPr());
+        assertNotNull(applied);
+        assertEquals(BigInteger.valueOf(600), applied.getVal());
+        assertEquals(STHeightRule.EXACT, applied.getHRule());
+    }
+
+    private void assertRowHeight(RowHeightRule rule, STHeightRule expected) {
+        RowHeight height = new RowHeight(BigInteger.valueOf(500), rule);
+
+        TableRowContent rowContent = new TableRowBuilder()
+                .height(height)
+                .build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNotNull(row.getTrPr());
+        CTHeight applied = extractTrHeight(row.getTrPr());
+        assertNotNull(applied);
+        assertEquals(BigInteger.valueOf(500), applied.getVal());
+        assertEquals(expected, applied.getHRule());
+    }
+
+    private CTHeight extractTrHeight(TrPr trPr) {
+        for (JAXBElement<?> element : trPr.getCnfStyleOrDivIdOrGridBefore()) {
+            if ("trHeight".equals(element.getName().getLocalPart())) {
+                return (CTHeight) element.getValue();
+            }
+        }
+        return null;
     }
 
     private void assertTableAlignment(
