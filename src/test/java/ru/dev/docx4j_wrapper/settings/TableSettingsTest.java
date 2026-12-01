@@ -78,4 +78,33 @@ public class TableSettingsTest {
 
         assertNull(settings.getIndent());
     }
+
+    @Test
+    @DisplayName("Сохраняет интервал между ячейками")
+    void shouldStoreCellSpacing() {
+        TableCellSpacing cellSpacing = new TableCellSpacing(BigInteger.valueOf(100));
+
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true,
+                null,
+                cellSpacing
+        );
+
+        assertEquals(cellSpacing, settings.getCellSpacing());
+        assertEquals(BigInteger.valueOf(100), settings.getCellSpacing().getValue());
+    }
+
+    @Test
+    @DisplayName("Старый конструктор возвращает null для интервала между ячейками")
+    void oldConstructor_returnsNullCellSpacing() {
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true
+        );
+
+        assertNull(settings.getCellSpacing());
+    }
 }

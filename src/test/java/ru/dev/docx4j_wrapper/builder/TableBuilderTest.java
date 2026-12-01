@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
@@ -185,6 +186,43 @@ class TableBuilderTest {
             assertThrows(NullPointerException.class,
                     () -> new TableBuilder().indent(null),
                     "indent(null) should throw NullPointerException");
+        }
+    }
+
+    @Nested
+    @DisplayName("Интервал между ячейками")
+    class CellSpacing {
+
+        @Test
+        @DisplayName("build() сохраняет заданный интервал")
+        void build_cellSpacing_preserved() {
+            TableCellSpacing cellSpacing = new TableCellSpacing(BigInteger.valueOf(100));
+
+            TableContent table = new TableBuilder()
+                    .cellSpacing(cellSpacing)
+                    .build();
+
+            assertEquals(cellSpacing, table.getSettings().getCellSpacing());
+            assertEquals(
+                    BigInteger.valueOf(100),
+                    table.getSettings().getCellSpacing().getValue()
+            );
+        }
+
+        @Test
+        @DisplayName("По умолчанию интервал не задан")
+        void build_withoutCellSpacing_nullByDefault() {
+            TableContent table = new TableBuilder().build();
+
+            assertNull(table.getSettings().getCellSpacing());
+        }
+
+        @Test
+        @DisplayName("cellSpacing(null) → NullPointerException")
+        void cellSpacing_null_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableBuilder().cellSpacing(null),
+                    "cellSpacing(null) should throw NullPointerException");
         }
     }
 
