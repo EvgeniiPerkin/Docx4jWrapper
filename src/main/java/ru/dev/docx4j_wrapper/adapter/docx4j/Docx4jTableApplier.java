@@ -123,7 +123,11 @@ public final class Docx4jTableApplier {
         if (tableContent.getSettings() != null) {
             applyWidth(table, tableContent.getSettings().getWidth());
             applyAlignment(table, tableContent.getSettings().getAlignment());
-            applyBorders(table, tableContent.getSettings().getBorders());
+            applyBorders(
+                    table,
+                    tableContent.getSettings().getBorders(),
+                    tableContent.getSettings().getTableBorders()
+            );
             applyTableIndent(table, tableContent.getSettings().getIndent());
             applyCellSpacing(table, tableContent.getSettings().getCellSpacing());
         }
@@ -195,8 +199,33 @@ public final class Docx4jTableApplier {
         tblPr.setJc(jc);
     }
 
-    private void applyBorders(Tbl table, Boolean borders) {
-        if (borders == null) {
+    private void applyBorders(
+            Tbl table,
+            Boolean defaultBorders,
+            ru.dev.docx4j_wrapper.settings.TableBorders individualBorders) {
+
+        Boolean topEffective = effectiveBorder(
+                individualBorders != null ? individualBorders.getTop() : null,
+                defaultBorders);
+        Boolean bottomEffective = effectiveBorder(
+                individualBorders != null ? individualBorders.getBottom() : null,
+                defaultBorders);
+        Boolean leftEffective = effectiveBorder(
+                individualBorders != null ? individualBorders.getLeft() : null,
+                defaultBorders);
+        Boolean rightEffective = effectiveBorder(
+                individualBorders != null ? individualBorders.getRight() : null,
+                defaultBorders);
+        Boolean insideHEffective = effectiveBorder(
+                individualBorders != null ? individualBorders.getInsideH() : null,
+                defaultBorders);
+        Boolean insideVEffective = effectiveBorder(
+                individualBorders != null ? individualBorders.getInsideV() : null,
+                defaultBorders);
+
+        if (topEffective == null && bottomEffective == null && leftEffective == null
+                && rightEffective == null && insideHEffective == null
+                && insideVEffective == null) {
             return;
         }
 
@@ -210,14 +239,30 @@ public final class Docx4jTableApplier {
 
         TblBorders tblBorders = factory.createTblBorders();
 
-        tblBorders.setTop(createBorder(factory, borders));
-        tblBorders.setBottom(createBorder(factory, borders));
-        tblBorders.setLeft(createBorder(factory, borders));
-        tblBorders.setRight(createBorder(factory, borders));
-        tblBorders.setInsideH(createBorder(factory, borders));
-        tblBorders.setInsideV(createBorder(factory, borders));
+        if (topEffective != null) {
+            tblBorders.setTop(createBorder(factory, topEffective));
+        }
+        if (bottomEffective != null) {
+            tblBorders.setBottom(createBorder(factory, bottomEffective));
+        }
+        if (leftEffective != null) {
+            tblBorders.setLeft(createBorder(factory, leftEffective));
+        }
+        if (rightEffective != null) {
+            tblBorders.setRight(createBorder(factory, rightEffective));
+        }
+        if (insideHEffective != null) {
+            tblBorders.setInsideH(createBorder(factory, insideHEffective));
+        }
+        if (insideVEffective != null) {
+            tblBorders.setInsideV(createBorder(factory, insideVEffective));
+        }
 
         tblPr.setTblBorders(tblBorders);
+    }
+
+    private Boolean effectiveBorder(Boolean individual, Boolean defaultBorders) {
+        return individual != null ? individual : defaultBorders;
     }
 
     private void applyTableIndent(Tbl table, TableIndent indent) {
