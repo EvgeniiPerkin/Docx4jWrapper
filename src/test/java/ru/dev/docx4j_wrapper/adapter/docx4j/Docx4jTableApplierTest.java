@@ -21,6 +21,7 @@ import org.docx4j.wml.TblGridCol;
 import org.docx4j.wml.TblPr;
 import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
+import org.docx4j.wml.TcMar;
 import org.docx4j.wml.Tr;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
@@ -475,6 +477,120 @@ class Docx4jTableApplierTest {
 
         if (cell.getTcPr() != null) {
             assertNull(cell.getTcPr().getVMerge());
+        }
+    }
+
+    @Test
+    @DisplayName("Отступы ячейки: все четыре стороны")
+    void shouldApplyAllCellMargins() {
+        CellMargins margins = new CellMargins(
+                BigInteger.valueOf(100),
+                BigInteger.valueOf(200),
+                BigInteger.valueOf(300),
+                BigInteger.valueOf(400));
+
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                null,
+                margins);
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(cell.getTcPr());
+        TcMar tcMar = cell.getTcPr().getTcMar();
+        assertNotNull(tcMar);
+
+        assertEquals("dxa", tcMar.getTop().getType());
+        assertEquals(BigInteger.valueOf(100), tcMar.getTop().getW());
+
+        assertEquals("dxa", tcMar.getRight().getType());
+        assertEquals(BigInteger.valueOf(200), tcMar.getRight().getW());
+
+        assertEquals("dxa", tcMar.getBottom().getType());
+        assertEquals(BigInteger.valueOf(300), tcMar.getBottom().getW());
+
+        assertEquals("dxa", tcMar.getLeft().getType());
+        assertEquals(BigInteger.valueOf(400), tcMar.getLeft().getW());
+    }
+
+    @Test
+    @DisplayName("Отступы ячейки: задана только одна сторона")
+    void shouldApplySingleCellMargin() {
+        CellMargins margins = new CellMargins(
+                BigInteger.valueOf(100),
+                null,
+                null,
+                null);
+
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                null,
+                margins);
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        TcMar tcMar = cell.getTcPr().getTcMar();
+        assertNotNull(tcMar);
+
+        assertEquals("dxa", tcMar.getTop().getType());
+        assertEquals(BigInteger.valueOf(100), tcMar.getTop().getW());
+
+        assertNull(tcMar.getRight());
+        assertNull(tcMar.getBottom());
+        assertNull(tcMar.getLeft());
+    }
+
+    @Test
+    @DisplayName("TcMar не создаётся, когда margins == null")
+    void shouldNotCreateTcMarWhenMarginsAbsent() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                null
+        );
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        if (cell.getTcPr() != null) {
+            assertNull(cell.getTcPr().getTcMar());
+        }
+    }
+
+    @Test
+    @DisplayName("Каждая сторона отступа создаёт отдельный TblWidth")
+    void shouldCreateIndependentMarginWidthObjects() {
+        CellMargins margins = new CellMargins(
+                BigInteger.valueOf(100),
+                BigInteger.valueOf(200),
+                BigInteger.valueOf(300),
+                BigInteger.valueOf(400));
+
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                null,
+                margins);
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        TcMar tcMar = cell.getTcPr().getTcMar();
+
+        List<TblWidth> all = List.of(
+                tcMar.getTop(),
+                tcMar.getRight(),
+                tcMar.getBottom(),
+                tcMar.getLeft());
+
+        for (int i = 0; i < all.size(); i++) {
+            for (int j = i + 1; j < all.size(); j++) {
+                assertNotSame(all.get(i), all.get(j));
+            }
         }
     }
 
