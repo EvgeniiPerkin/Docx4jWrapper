@@ -197,6 +197,25 @@ class TableContentTest {
 
             assertNull(row.getHeight());
         }
+
+        @Test
+        @DisplayName("Сохраняет заданный repeatHeader")
+        void shouldStoreRepeatHeader() {
+            TableRowContent row = new TableRowContent(
+                    List.of(createCell()),
+                    null,
+                    true);
+
+            assertEquals(Boolean.TRUE, row.getRepeatHeader());
+        }
+
+        @Test
+        @DisplayName("repeatHeader не задан по умолчанию")
+        void shouldHaveNullRepeatHeaderByDefault() {
+            TableRowContent row = new TableRowContent(List.of(createCell()));
+
+            assertNull(row.getRepeatHeader());
+        }
     }
 
     // =====================================================================

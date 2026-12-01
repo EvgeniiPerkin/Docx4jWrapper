@@ -120,6 +120,47 @@ class TableRowBuilderTest {
     }
 
     // =====================================================================
+    // 3.5. Повтор заголовка
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Повтор заголовка")
+    class RepeatHeader {
+
+        @Test
+        @DisplayName("repeatHeader(true) сохраняется в модели")
+        void build_repeatHeaderTrue_preserved() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .repeatHeader(true)
+                    .build();
+
+            assertEquals(Boolean.TRUE, row.getRepeatHeader());
+        }
+
+        @Test
+        @DisplayName("repeatHeader(false) сохраняется в модели")
+        void build_repeatHeaderFalse_preserved() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .repeatHeader(false)
+                    .build();
+
+            assertEquals(Boolean.FALSE, row.getRepeatHeader());
+        }
+
+        @Test
+        @DisplayName("repeatHeader не задан по умолчанию")
+        void build_withoutRepeatHeader_nullByDefault() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .build();
+
+            assertNull(row.getRepeatHeader());
+        }
+    }
+
+    // =====================================================================
     // 4. Некорректные аргументы
     // =====================================================================
 
