@@ -6,10 +6,12 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.RowHeight;
 
 public final class TableRowBuilder {
 
     private final List<TableCellContent> cells = new ArrayList<>();
+    private RowHeight height;
 
     public TableRowBuilder add(TableCellContent cell) {
         Objects.requireNonNull(cell, "TableCellContent must not be null");
@@ -17,7 +19,12 @@ public final class TableRowBuilder {
         return this;
     }
 
+    public TableRowBuilder height(RowHeight height) {
+        this.height = Objects.requireNonNull(height, "height");
+        return this;
+    }
+
     public TableRowContent build() {
-        return new TableRowContent(cells);
-    }    
+        return new TableRowContent(cells, height);
+    }
 }
