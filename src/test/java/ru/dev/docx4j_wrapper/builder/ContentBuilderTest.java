@@ -3,6 +3,7 @@ package ru.dev.docx4j_wrapper.builder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -34,6 +35,7 @@ import org.docx4j.wml.TblGridCol;
 import org.docx4j.wml.TblPr;
 import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
+import org.docx4j.wml.TcMar;
 import org.docx4j.wml.Text;
 import org.docx4j.wml.Tr;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +49,7 @@ import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
+import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
@@ -1261,6 +1264,89 @@ class ContentBuilderTest {
 
             assertEquals("Вложенная ячейка 1", extractText(innerCell1));
             assertEquals("Вложенная ячейка 2", extractText(innerCell2));
+        }
+
+        @Test
+        @DisplayName("Отступы ячейки сохраняются после save/reload")
+        void shouldPreserveCellMarginsAfterReload() throws Exception {
+            ParagraphContent paragraph1 = new ParagraphBuilder()
+                    .text("Cell 1")
+                    .build();
+
+            ParagraphContent paragraph2 = new ParagraphBuilder()
+                    .text("Cell 2")
+                    .build();
+
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(paragraph1)
+                    .margins(new CellMargins(
+                            BigInteger.valueOf(100),
+                            BigInteger.valueOf(200),
+                            BigInteger.valueOf(300),
+                            BigInteger.valueOf(400)))
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(paragraph2)
+                    .margins(new CellMargins(
+                            BigInteger.valueOf(150),
+                            null,
+                            null,
+                            null))
+                    .build();
+
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell1)
+                    .add(cell2)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row)
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            Tc resultCell1 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(0));
+            Tc resultCell2 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(1));
+
+            // Первая ячейка: все четыре стороны
+            TcMar tcMar1 = resultCell1.getTcPr().getTcMar();
+            assertNotNull(tcMar1);
+
+            assertEquals("dxa", tcMar1.getTop().getType());
+            assertEquals(BigInteger.valueOf(100), tcMar1.getTop().getW());
+
+            assertEquals("dxa", tcMar1.getRight().getType());
+            assertEquals(BigInteger.valueOf(200), tcMar1.getRight().getW());
+
+            assertEquals("dxa", tcMar1.getBottom().getType());
+            assertEquals(BigInteger.valueOf(300), tcMar1.getBottom().getW());
+
+            assertEquals("dxa", tcMar1.getLeft().getType());
+            assertEquals(BigInteger.valueOf(400), tcMar1.getLeft().getW());
+
+            // Вторая ячейка: только top
+            TcMar tcMar2 = resultCell2.getTcPr().getTcMar();
+            assertNotNull(tcMar2);
+
+            assertEquals("dxa", tcMar2.getTop().getType());
+            assertEquals(BigInteger.valueOf(150), tcMar2.getTop().getW());
+
+            assertNull(tcMar2.getRight());
+            assertNull(tcMar2.getBottom());
+            assertNull(tcMar2.getLeft());
         }
 
         private P findFirstParagraph(Tr row, int cellIndex) {
