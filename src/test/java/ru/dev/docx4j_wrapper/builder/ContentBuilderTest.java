@@ -19,6 +19,7 @@ import jakarta.xml.bind.JAXBElement;
 import org.docx4j.XmlUtils;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTHeight;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
@@ -1437,6 +1438,114 @@ class ContentBuilderTest {
             // Строка 4: без высоты — trHeight отсутствует
             Tr r4 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(3));
             assertNull(extractTrHeight(r4));
+        }
+
+        @Test
+        @DisplayName("Свойства строк (repeatHeader, cantSplit, RowHeight) сохраняются после перезагрузки")
+        void shouldPreserveRowPropertiesAfterReload() throws Exception {
+            // Строка 1: repeatHeader=true, cantSplit=true, EXACT 500
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Row 1").build())
+                    .build();
+            TableRowContent row1 = new TableRowBuilder()
+                    .add(cell1)
+                    .repeatHeader(true)
+                    .cantSplit(true)
+                    .height(new RowHeight(
+                            BigInteger.valueOf(500), RowHeightRule.EXACT))
+                    .build();
+
+            // Строка 2: repeatHeader=false, cantSplit=true, AT_LEAST 600
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Row 2").build())
+                    .build();
+            TableRowContent row2 = new TableRowBuilder()
+                    .add(cell2)
+                    .repeatHeader(false)
+                    .cantSplit(true)
+                    .height(new RowHeight(
+                            BigInteger.valueOf(600), RowHeightRule.AT_LEAST))
+                    .build();
+
+            // Строка 3: repeatHeader не задан, cantSplit=false, высота не задана
+            TableCellContent cell3 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Row 3").build())
+                    .build();
+            TableRowContent row3 = new TableRowBuilder()
+                    .add(cell3)
+                    .cantSplit(false)
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(row1)
+                    .add(row2)
+                    .add(row3)
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            assertEquals(3, resultTable.getContent().size());
+
+            // Строка 1: tblHeader=true, cantSplit=true, 500 EXACT
+            Tr r1 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+            assertEquals(Boolean.TRUE, extractTblHeader(r1));
+            assertEquals(Boolean.TRUE, extractCantSplit(r1));
+            CTHeight h1 = extractTrHeight(r1);
+            assertNotNull(h1);
+            assertEquals(BigInteger.valueOf(500), h1.getVal());
+            assertEquals(STHeightRule.EXACT, h1.getHRule());
+
+            // Строка 2: tblHeader=false, cantSplit=true, 600 AT_LEAST
+            Tr r2 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(1));
+            assertEquals(Boolean.FALSE, extractTblHeader(r2));
+            assertEquals(Boolean.TRUE, extractCantSplit(r2));
+            CTHeight h2 = extractTrHeight(r2);
+            assertNotNull(h2);
+            assertEquals(BigInteger.valueOf(600), h2.getVal());
+            assertEquals(STHeightRule.AT_LEAST, h2.getHRule());
+
+            // Строка 3: tblHeader отсутствует, cantSplit=false, trHeight отсутствует
+            Tr r3 = (Tr) XmlUtils.unwrap(resultTable.getContent().get(2));
+            assertNull(extractTblHeader(r3));
+            assertEquals(Boolean.FALSE, extractCantSplit(r3));
+            assertNull(extractTrHeight(r3));
+        }
+
+        private Boolean extractTblHeader(Tr row) {
+            TrPr trPr = row.getTrPr();
+            if (trPr == null) {
+                return null;
+            }
+            for (JAXBElement<?> element : trPr.getCnfStyleOrDivIdOrGridBefore()) {
+                if ("tblHeader".equals(element.getName().getLocalPart())) {
+                    return ((BooleanDefaultTrue) element.getValue()).isVal();
+                }
+            }
+            return null;
+        }
+
+        private Boolean extractCantSplit(Tr row) {
+            TrPr trPr = row.getTrPr();
+            if (trPr == null) {
+                return null;
+            }
+            for (JAXBElement<?> element : trPr.getCnfStyleOrDivIdOrGridBefore()) {
+                if ("cantSplit".equals(element.getName().getLocalPart())) {
+                    return ((BooleanDefaultTrue) element.getValue()).isVal();
+                }
+            }
+            return null;
         }
 
         private CTHeight extractTrHeight(Tr row) {
