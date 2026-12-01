@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 
@@ -255,6 +257,38 @@ class TableContentTest {
             assertEquals(block, cell.getContent().get(0));
             assertEquals(CellVerticalAlignment.BOTTOM,
                     cell.getVerticalAlignment());
+        }
+
+        @Test
+        @DisplayName("Сохраняет заданные отступы ячейки")
+        void shouldStoreMargins() {
+            CellMargins margins = new CellMargins(
+                    BigInteger.valueOf(100),
+                    BigInteger.valueOf(200),
+                    BigInteger.valueOf(300),
+                    BigInteger.valueOf(400));
+
+            TableCellContent cell = new TableCellContent(
+                    List.of(createContentBlock()),
+                    null,
+                    null,
+                    null,
+                    margins);
+
+            assertEquals(margins, cell.getMargins());
+            assertEquals(BigInteger.valueOf(100), cell.getMargins().getTop());
+            assertEquals(BigInteger.valueOf(200), cell.getMargins().getRight());
+            assertEquals(BigInteger.valueOf(300), cell.getMargins().getBottom());
+            assertEquals(BigInteger.valueOf(400), cell.getMargins().getLeft());
+        }
+
+        @Test
+        @DisplayName("Отступы не заданы по умолчанию")
+        void shouldHaveNullMarginsByDefault() {
+            TableCellContent cell = new TableCellContent(
+                    List.of(createContentBlock()));
+
+            assertNull(cell.getMargins());
         }
     }
 

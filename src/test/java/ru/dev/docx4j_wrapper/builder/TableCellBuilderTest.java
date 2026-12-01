@@ -2,8 +2,11 @@ package ru.dev.docx4j_wrapper.builder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigInteger;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
+import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 
 @DisplayName("TableCellBuilder")
@@ -92,7 +96,55 @@ class TableCellBuilderTest {
     }
 
     // =====================================================================
-    // 4. Некорректные аргументы
+    // 4. Отступы ячейки
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Отступы ячейки")
+    class Margins {
+
+        @Test
+        @DisplayName("margins(...) сохраняется в модели")
+        void build_margins_preserved() {
+            CellMargins margins = new CellMargins(
+                    BigInteger.valueOf(100),
+                    BigInteger.valueOf(200),
+                    BigInteger.valueOf(300),
+                    BigInteger.valueOf(400));
+
+            TableCellContent cell = new TableCellBuilder()
+                    .add(paragraph("Первый"))
+                    .margins(margins)
+                    .build();
+
+            assertEquals(margins, cell.getMargins());
+            assertEquals(BigInteger.valueOf(100), cell.getMargins().getTop());
+            assertEquals(BigInteger.valueOf(200), cell.getMargins().getRight());
+            assertEquals(BigInteger.valueOf(300), cell.getMargins().getBottom());
+            assertEquals(BigInteger.valueOf(400), cell.getMargins().getLeft());
+        }
+
+        @Test
+        @DisplayName("Отступы не заданы по умолчанию")
+        void build_withoutMargins_nullByDefault() {
+            TableCellContent cell = new TableCellBuilder()
+                    .add(paragraph("Первый"))
+                    .build();
+
+            assertNull(cell.getMargins());
+        }
+
+        @Test
+        @DisplayName("margins(null) → NullPointerException")
+        void marginsNull_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableCellBuilder().margins(null),
+                    "margins(null) should throw NullPointerException");
+        }
+    }
+
+    // =====================================================================
+    // 5. Некорректные аргументы
     // =====================================================================
 
     @Nested
