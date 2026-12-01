@@ -671,6 +671,75 @@ class Docx4jTableApplierTest {
         assertEquals(STHeightRule.EXACT, applied.getHRule());
     }
 
+    @Test
+    @DisplayName("Повтор заголовка: true")
+    void shouldApplyRepeatHeaderTrue() {
+        TableRowContent rowContent = new TableRowBuilder()
+                .repeatHeader(true)
+                .build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNotNull(row.getTrPr());
+        assertEquals(Boolean.TRUE, extractTblHeader(row.getTrPr()));
+    }
+
+    @Test
+    @DisplayName("Повтор заголовка: false")
+    void shouldApplyRepeatHeaderFalse() {
+        TableRowContent rowContent = new TableRowBuilder()
+                .repeatHeader(false)
+                .build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNotNull(row.getTrPr());
+        assertEquals(Boolean.FALSE, extractTblHeader(row.getTrPr()));
+    }
+
+    @Test
+    @DisplayName("TrPr не создаётся, когда repeatHeader == null")
+    void shouldNotCreateTrPrWhenRepeatHeaderAbsent() {
+        TableRowContent rowContent = new TableRowBuilder().build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNull(row.getTrPr());
+    }
+
+    @Test
+    @DisplayName("repeatHeader и высота сосуществуют в одном TrPr")
+    void shouldCoexistWithRowHeight() {
+        RowHeight height = new RowHeight(
+                BigInteger.valueOf(500), RowHeightRule.EXACT);
+
+        TableRowContent rowContent = new TableRowBuilder()
+                .height(height)
+                .repeatHeader(true)
+                .build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        TrPr trPr = row.getTrPr();
+        assertNotNull(trPr);
+
+        CTHeight appliedHeight = extractTrHeight(trPr);
+        assertNotNull(appliedHeight);
+        assertEquals(BigInteger.valueOf(500), appliedHeight.getVal());
+        assertEquals(STHeightRule.EXACT, appliedHeight.getHRule());
+
+        assertEquals(Boolean.TRUE, extractTblHeader(trPr));
+    }
+
+    private Boolean extractTblHeader(TrPr trPr) {
+        for (JAXBElement<?> element : trPr.getCnfStyleOrDivIdOrGridBefore()) {
+            if ("tblHeader".equals(element.getName().getLocalPart())) {
+                return ((BooleanDefaultTrue) element.getValue()).isVal();
+            }
+        }
+        return null;
+    }
+
     private void assertRowHeight(RowHeightRule rule, STHeightRule expected) {
         RowHeight height = new RowHeight(BigInteger.valueOf(500), rule);
 
