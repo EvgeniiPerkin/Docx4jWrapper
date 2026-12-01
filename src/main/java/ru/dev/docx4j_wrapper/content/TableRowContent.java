@@ -12,19 +12,28 @@ public final class TableRowContent implements ContentBlock {
     private final List<TableCellContent> cells;
     private final RowHeight height;
     private final Boolean repeatHeader;
+    private final Boolean cantSplit;
 
     public TableRowContent(List<TableCellContent> cells) {
-        this(cells, null, null);
+        this(cells, null, null, null);
     }
 
     public TableRowContent(List<TableCellContent> cells, RowHeight height) {
-        this(cells, height, null);
+        this(cells, height, null, null);
     }
 
     public TableRowContent(
             List<TableCellContent> cells,
             RowHeight height,
             Boolean repeatHeader) {
+        this(cells, height, repeatHeader, null);
+    }
+
+    public TableRowContent(
+            List<TableCellContent> cells,
+            RowHeight height,
+            Boolean repeatHeader,
+            Boolean cantSplit) {
 
         Objects.requireNonNull(cells, "Cells must not be null");
 
@@ -35,6 +44,7 @@ public final class TableRowContent implements ContentBlock {
         this.cells = Collections.unmodifiableList(new ArrayList<>(cells));
         this.height = height;
         this.repeatHeader = repeatHeader;
+        this.cantSplit = cantSplit;
     }
 
     public List<TableCellContent> getCells() {
@@ -47,5 +57,9 @@ public final class TableRowContent implements ContentBlock {
 
     public Boolean getRepeatHeader() {
         return repeatHeader;
+    }
+
+    public Boolean getCantSplit() {
+        return cantSplit;
     }
 }

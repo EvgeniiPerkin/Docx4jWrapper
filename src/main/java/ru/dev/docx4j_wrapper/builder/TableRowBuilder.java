@@ -13,6 +13,7 @@ public final class TableRowBuilder {
     private final List<TableCellContent> cells = new ArrayList<>();
     private RowHeight height;
     private Boolean repeatHeader;
+    private Boolean cantSplit;
 
     public TableRowBuilder add(TableCellContent cell) {
         Objects.requireNonNull(cell, "TableCellContent must not be null");
@@ -30,7 +31,12 @@ public final class TableRowBuilder {
         return this;
     }
 
+    public TableRowBuilder cantSplit(boolean cantSplit) {
+        this.cantSplit = cantSplit;
+        return this;
+    }
+
     public TableRowContent build() {
-        return new TableRowContent(cells, height, repeatHeader);
+        return new TableRowContent(cells, height, repeatHeader, cantSplit);
     }
 }
