@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigInteger;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
@@ -145,7 +148,48 @@ class TableBuilderTest {
     }
 
     // =====================================================================
-    // 4. Ширина таблицы
+    // 4. Отступ таблицы
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Отступ таблицы")
+    class Indent {
+
+        @Test
+        @DisplayName("build() сохраняет заданный отступ")
+        void build_indent_preserved() {
+            TableIndent indent = new TableIndent(BigInteger.valueOf(720));
+
+            TableContent table = new TableBuilder()
+                    .indent(indent)
+                    .build();
+
+            assertEquals(indent, table.getSettings().getIndent());
+            assertEquals(
+                    BigInteger.valueOf(720),
+                    table.getSettings().getIndent().getValue()
+            );
+        }
+
+        @Test
+        @DisplayName("По умолчанию отступ не задан")
+        void build_withoutIndent_nullByDefault() {
+            TableContent table = new TableBuilder().build();
+
+            assertNull(table.getSettings().getIndent());
+        }
+
+        @Test
+        @DisplayName("indent(null) → NullPointerException")
+        void indent_null_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableBuilder().indent(null),
+                    "indent(null) should throw NullPointerException");
+        }
+    }
+
+    // =====================================================================
+    // 5. Ширина таблицы
     // =====================================================================
 
     @Nested

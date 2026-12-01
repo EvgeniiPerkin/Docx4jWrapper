@@ -2,6 +2,8 @@ package ru.dev.docx4j_wrapper.settings;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.math.BigInteger;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -47,5 +49,33 @@ public class TableSettingsTest {
         );
 
         assertEquals(false, settings.getBorders());
+    }
+
+    @Test
+    @DisplayName("Сохраняет отступ таблицы")
+    void shouldStoreIndent() {
+        TableIndent indent = new TableIndent(BigInteger.valueOf(720));
+
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true,
+                indent
+        );
+
+        assertEquals(indent, settings.getIndent());
+        assertEquals(BigInteger.valueOf(720), settings.getIndent().getValue());
+    }
+
+    @Test
+    @DisplayName("Старый конструктор возвращает null для отступа")
+    void oldConstructor_returnsNullIndent() {
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true
+        );
+
+        assertNull(settings.getIndent());
     }
 }
