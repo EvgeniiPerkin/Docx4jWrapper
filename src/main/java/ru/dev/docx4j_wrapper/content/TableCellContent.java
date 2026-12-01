@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 
@@ -14,6 +15,7 @@ public final class TableCellContent implements ContentBlock {
     private final CellVerticalAlignment verticalAlignment;
     private final CellVerticalMerge verticalMerge;
     private final Integer columnSpan;
+    private final CellMargins margins;
 
     public TableCellContent(List<ContentBlock> content) {
         this(content, null, null, null);
@@ -38,7 +40,16 @@ public final class TableCellContent implements ContentBlock {
             CellVerticalAlignment verticalAlignment,
             Integer columnSpan,
             CellVerticalMerge verticalMerge) {
-        
+        this(content, verticalAlignment, columnSpan, verticalMerge, null);
+    }
+
+    public TableCellContent(
+            List<ContentBlock> content,
+            CellVerticalAlignment verticalAlignment,
+            Integer columnSpan,
+            CellVerticalMerge verticalMerge,
+            CellMargins margins) {
+
         Objects.requireNonNull(content, "Content must not be null");
 
         if (content.stream().anyMatch(Objects::isNull)) {
@@ -49,6 +60,7 @@ public final class TableCellContent implements ContentBlock {
         this.verticalAlignment = verticalAlignment;
         this.columnSpan = columnSpan;
         this.verticalMerge = verticalMerge;
+        this.margins = margins;
     }
 
     public List<ContentBlock> getContent() {
@@ -65,5 +77,9 @@ public final class TableCellContent implements ContentBlock {
 
     public CellVerticalMerge getVerticalMerge() {
         return verticalMerge;
+    }
+
+    public CellMargins getMargins() {
+        return margins;
     }
 }
