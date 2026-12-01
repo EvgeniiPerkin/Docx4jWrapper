@@ -107,6 +107,7 @@ public final class Docx4jTableApplier {
 
         applyRowHeight(row, rowContent.getHeight());
         applyRepeatHeader(row, rowContent.getRepeatHeader());
+        applyCantSplit(row, rowContent.getCantSplit());
 
         return row;
     }
@@ -313,6 +314,7 @@ public final class Docx4jTableApplier {
 
         applyRowHeight(row, rowContent.getHeight());
         applyRepeatHeader(row, rowContent.getRepeatHeader());
+        applyCantSplit(row, rowContent.getCantSplit());
 
         return row;
     }
@@ -420,6 +422,26 @@ public final class Docx4jTableApplier {
 
         trPr.getCnfStyleOrDivIdOrGridBefore()
                 .add(factory.createCTTrPrBaseTblHeader(tblHeader));
+    }
+
+    private void applyCantSplit(Tr row, Boolean cantSplit) {
+        if (cantSplit == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TrPr trPr = row.getTrPr();
+        if (trPr == null) {
+            trPr = factory.createTrPr();
+            row.setTrPr(trPr);
+        }
+
+        BooleanDefaultTrue cantSplitElement = factory.createBooleanDefaultTrue();
+        cantSplitElement.setVal(cantSplit);
+
+        trPr.getCnfStyleOrDivIdOrGridBefore()
+                .add(factory.createCTTrPrBaseCantSplit(cantSplitElement));
     }
 
     private STHeightRule toStHeightRule(RowHeightRule rule) {
