@@ -731,6 +731,81 @@ class Docx4jTableApplierTest {
         assertEquals(Boolean.TRUE, extractTblHeader(trPr));
     }
 
+    @Test
+    @DisplayName("Запрет разрыва: true")
+    void shouldApplyCantSplitTrue() {
+        TableRowContent rowContent = new TableRowBuilder()
+                .cantSplit(true)
+                .build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNotNull(row.getTrPr());
+        assertEquals(Boolean.TRUE, extractCantSplit(row.getTrPr()));
+    }
+
+    @Test
+    @DisplayName("Запрет разрыва: false")
+    void shouldApplyCantSplitFalse() {
+        TableRowContent rowContent = new TableRowBuilder()
+                .cantSplit(false)
+                .build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNotNull(row.getTrPr());
+        assertEquals(Boolean.FALSE, extractCantSplit(row.getTrPr()));
+    }
+
+    @Test
+    @DisplayName("TrPr не создаётся, когда cantSplit == null")
+    void shouldNotCreateTrPrWhenCantSplitAbsent() {
+        TableRowContent rowContent = new TableRowBuilder().build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        assertNull(row.getTrPr());
+    }
+
+    @Test
+    @DisplayName("cantSplit, repeatHeader и высота сосуществуют в одном TrPr")
+    void shouldCoexistWithRepeatHeaderAndRowHeight() {
+        RowHeight height = new RowHeight(
+                BigInteger.valueOf(500), RowHeightRule.EXACT);
+
+        TableRowContent rowContent = new TableRowBuilder()
+                .height(height)
+                .repeatHeader(true)
+                .cantSplit(true)
+                .build();
+
+        Tr row = new Docx4jTableApplier().apply(rowContent);
+
+        TrPr trPr = row.getTrPr();
+        assertNotNull(trPr);
+
+        // Все три свойства присутствуют и не затирают друг друга.
+        CTHeight appliedHeight = extractTrHeight(trPr);
+        assertNotNull(appliedHeight);
+        assertEquals(BigInteger.valueOf(500), appliedHeight.getVal());
+        assertEquals(STHeightRule.EXACT, appliedHeight.getHRule());
+
+        assertEquals(Boolean.TRUE, extractTblHeader(trPr));
+        assertEquals(Boolean.TRUE, extractCantSplit(trPr));
+
+        // В choice-списке ровно три элемента.
+        assertEquals(3, trPr.getCnfStyleOrDivIdOrGridBefore().size());
+    }
+
+    private Boolean extractCantSplit(TrPr trPr) {
+        for (JAXBElement<?> element : trPr.getCnfStyleOrDivIdOrGridBefore()) {
+            if ("cantSplit".equals(element.getName().getLocalPart())) {
+                return ((BooleanDefaultTrue) element.getValue()).isVal();
+            }
+        }
+        return null;
+    }
+
     private Boolean extractTblHeader(TrPr trPr) {
         for (JAXBElement<?> element : trPr.getCnfStyleOrDivIdOrGridBefore()) {
             if ("tblHeader".equals(element.getName().getLocalPart())) {
