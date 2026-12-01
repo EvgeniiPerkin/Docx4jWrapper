@@ -44,6 +44,7 @@ import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
+import ru.dev.docx4j_wrapper.settings.TableBorders;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
@@ -229,6 +230,93 @@ class Docx4jTableApplierTest {
                 assertNotSame(all.get(i), all.get(j));
             }
         }
+    }
+
+    @Test
+    @DisplayName("Индивидуальная граница переопределяет общую настройку")
+    void shouldOverrideDefaultBorderWithIndividualFalse() {
+        TableContent content = new TableBuilder()
+                .borders(true)
+                .tableBorders(new TableBorders(
+                        false, null, null, null, null, null))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals(STBorder.NONE, borders.getTop().getVal());
+        assertEquals(STBorder.SINGLE, borders.getBottom().getVal());
+    }
+
+    @Test
+    @DisplayName("Индивидуальная граница переопределяет общий false")
+    void shouldOverrideDefaultFalseWithIndividualTrue() {
+        TableContent content = new TableBuilder()
+                .borders(false)
+                .tableBorders(new TableBorders(
+                        true, null, null, null, null, null))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals(STBorder.SINGLE, borders.getTop().getVal());
+        assertEquals(STBorder.NONE, borders.getBottom().getVal());
+        assertEquals(STBorder.NONE, borders.getLeft().getVal());
+        assertEquals(STBorder.NONE, borders.getRight().getVal());
+        assertEquals(STBorder.NONE, borders.getInsideH().getVal());
+        assertEquals(STBorder.NONE, borders.getInsideV().getVal());
+    }
+
+    @Test
+    @DisplayName("Индивидуальные границы работают без общего значения")
+    void shouldApplyIndividualBordersWithoutDefault() {
+        TableContent content = new TableBuilder()
+                .tableBorders(new TableBorders(
+                        true, null, null, null, null, null))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals(STBorder.SINGLE, borders.getTop().getVal());
+        assertNull(borders.getBottom());
+        assertNull(borders.getLeft());
+        assertNull(borders.getRight());
+        assertNull(borders.getInsideH());
+        assertNull(borders.getInsideV());
+    }
+
+    @Test
+    @DisplayName("Все шесть границ настраиваются независимо")
+    void shouldApplyAllIndividualBorders() {
+        TableContent content = new TableBuilder()
+                .tableBorders(new TableBorders(
+                        true, false, true, false, true, false))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals(STBorder.SINGLE, borders.getTop().getVal());
+        assertEquals(STBorder.NONE, borders.getBottom().getVal());
+        assertEquals(STBorder.SINGLE, borders.getLeft().getVal());
+        assertEquals(STBorder.NONE, borders.getRight().getVal());
+        assertEquals(STBorder.SINGLE, borders.getInsideH().getVal());
+        assertEquals(STBorder.NONE, borders.getInsideV().getVal());
+    }
+
+    @Test
+    @DisplayName("При отсутствии настроек границ TblPr не создаётся")
+    void shouldNotCreateTblPrWhenAllBordersAreNull() {
+        TableContent content = new TableBuilder()
+                .tableBorders(new TableBorders(
+                        null, null, null, null, null, null))
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        assertNull(table.getTblPr());
     }
 
     @Test
