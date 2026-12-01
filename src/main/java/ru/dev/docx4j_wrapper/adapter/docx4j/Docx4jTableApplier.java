@@ -9,18 +9,22 @@ import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
+import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
+import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.CTBorder;
+import org.docx4j.wml.CTHeight;
 import org.docx4j.wml.CTVerticalJc;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.STBorder;
+import org.docx4j.wml.STHeightRule;
 import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
@@ -30,6 +34,7 @@ import org.docx4j.wml.TblPr;
 import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Tr;
+import org.docx4j.wml.TrPr;
 import org.docx4j.wml.TcMar;
 import org.docx4j.wml.TcPr;
 import org.docx4j.wml.TcPrInner;
@@ -98,6 +103,8 @@ public final class Docx4jTableApplier {
         for (TableCellContent cellContent : rowContent.getCells()) {
             row.getContent().add(apply(cellContent));
         }
+
+        applyRowHeight(row, rowContent.getHeight());
 
         return row;
     }
@@ -302,6 +309,8 @@ public final class Docx4jTableApplier {
             row.getContent().add(cell);
         }
 
+        applyRowHeight(row, rowContent.getHeight());
+
         return row;
     }
 
@@ -367,6 +376,42 @@ public final class Docx4jTableApplier {
         width.setType(TblWidth.TYPE_DXA);
         width.setW(value);
         return width;
+    }
+
+    private void applyRowHeight(Tr row, RowHeight height) {
+        if (height == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TrPr trPr = row.getTrPr();
+        if (trPr == null) {
+            trPr = factory.createTrPr();
+            row.setTrPr(trPr);
+        }
+
+        CTHeight ctHeight = factory.createCTHeight();
+        ctHeight.setVal(height.getValue());
+        ctHeight.setHRule(toStHeightRule(height.getRule()));
+
+        trPr.getCnfStyleOrDivIdOrGridBefore()
+                .add(factory.createCTTrPrBaseTrHeight(ctHeight));
+    }
+
+    private STHeightRule toStHeightRule(RowHeightRule rule) {
+        if (rule == null) {
+            return STHeightRule.AUTO;
+        }
+        switch (rule) {
+            case AT_LEAST:
+                return STHeightRule.AT_LEAST;
+            case EXACT:
+                return STHeightRule.EXACT;
+            case AUTO:
+            default:
+                return STHeightRule.AUTO;
+        }
     }
 
     private void applyVerticalAlignment(Tc cell, CellVerticalAlignment alignment) {
