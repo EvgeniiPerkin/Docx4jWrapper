@@ -9,12 +9,13 @@ public class TableSettings {
     private final Boolean borders;
     private final TableIndent indent;
     private final TableCellSpacing cellSpacing;
+    private final TableBorders tableBorders;
 
     public TableSettings(
             Double width,
             TableAlignment alignment,
             Boolean borders) {
-        this(width, alignment, borders, null, null);
+        this(width, alignment, borders, null, null, null);
     }
 
     public TableSettings(
@@ -22,7 +23,7 @@ public class TableSettings {
             TableAlignment alignment,
             Boolean borders,
             TableIndent indent) {
-        this(width, alignment, borders, indent, null);
+        this(width, alignment, borders, indent, null, null);
     }
 
     public TableSettings(
@@ -31,11 +32,22 @@ public class TableSettings {
             Boolean borders,
             TableIndent indent,
             TableCellSpacing cellSpacing) {
+        this(width, alignment, borders, indent, cellSpacing, null);
+    }
+
+    public TableSettings(
+            Double width,
+            TableAlignment alignment,
+            Boolean borders,
+            TableIndent indent,
+            TableCellSpacing cellSpacing,
+            TableBorders tableBorders) {
         this.width = width;
         this.alignment = alignment;
         this.borders = borders;
         this.indent = indent;
         this.cellSpacing = cellSpacing;
+        this.tableBorders = tableBorders;
     }
 
     public Double getWidth() {
@@ -56,5 +68,9 @@ public class TableSettings {
 
     public TableCellSpacing getCellSpacing() {
         return cellSpacing;
+    }
+
+    public TableBorders getTableBorders() {
+        return tableBorders;
     }
 }
