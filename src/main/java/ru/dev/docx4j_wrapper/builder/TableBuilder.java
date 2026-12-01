@@ -9,6 +9,7 @@ import java.util.Objects;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.TableSettings;
@@ -20,6 +21,7 @@ public final class TableBuilder {
     private TableAlignment alignment;
     private Boolean borders;
     private TableIndent indent;
+    private TableCellSpacing cellSpacing;
 
     private final List<TableRowContent> rows = new ArrayList<>();
     private final List<TableColumnSettings> columns = new ArrayList<>();
@@ -53,6 +55,11 @@ public final class TableBuilder {
 
     public TableBuilder indent(TableIndent indent) {
         this.indent = Objects.requireNonNull(indent, "indent");
+        return this;
+    }
+
+    public TableBuilder cellSpacing(TableCellSpacing cellSpacing) {
+        this.cellSpacing = Objects.requireNonNull(cellSpacing, "cellSpacing");
         return this;
     }
 
@@ -100,7 +107,8 @@ public final class TableBuilder {
                 width,
                 alignment,
                 borders,
-                indent
+                indent,
+                cellSpacing
         );
 
         return new TableContent(rows, settings, columns);
