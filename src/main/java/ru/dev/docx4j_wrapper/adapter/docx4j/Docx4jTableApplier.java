@@ -17,6 +17,7 @@ import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 import org.docx4j.jaxb.Context;
+import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.CTHeight;
 import org.docx4j.wml.CTVerticalJc;
@@ -105,6 +106,7 @@ public final class Docx4jTableApplier {
         }
 
         applyRowHeight(row, rowContent.getHeight());
+        applyRepeatHeader(row, rowContent.getRepeatHeader());
 
         return row;
     }
@@ -310,6 +312,7 @@ public final class Docx4jTableApplier {
         }
 
         applyRowHeight(row, rowContent.getHeight());
+        applyRepeatHeader(row, rowContent.getRepeatHeader());
 
         return row;
     }
@@ -397,6 +400,26 @@ public final class Docx4jTableApplier {
 
         trPr.getCnfStyleOrDivIdOrGridBefore()
                 .add(factory.createCTTrPrBaseTrHeight(ctHeight));
+    }
+
+    private void applyRepeatHeader(Tr row, Boolean repeatHeader) {
+        if (repeatHeader == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TrPr trPr = row.getTrPr();
+        if (trPr == null) {
+            trPr = factory.createTrPr();
+            row.setTrPr(trPr);
+        }
+
+        BooleanDefaultTrue tblHeader = factory.createBooleanDefaultTrue();
+        tblHeader.setVal(repeatHeader);
+
+        trPr.getCnfStyleOrDivIdOrGridBefore()
+                .add(factory.createCTTrPrBaseTblHeader(tblHeader));
     }
 
     private STHeightRule toStHeightRule(RowHeightRule rule) {
