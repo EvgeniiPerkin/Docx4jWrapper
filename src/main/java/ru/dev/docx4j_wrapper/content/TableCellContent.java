@@ -16,6 +16,7 @@ public final class TableCellContent implements ContentBlock {
     private final CellVerticalMerge verticalMerge;
     private final Integer columnSpan;
     private final CellMargins margins;
+    private final String backgroundColor;
 
     public TableCellContent(List<ContentBlock> content) {
         this(content, null, null, null);
@@ -49,6 +50,16 @@ public final class TableCellContent implements ContentBlock {
             Integer columnSpan,
             CellVerticalMerge verticalMerge,
             CellMargins margins) {
+        this(content, verticalAlignment, columnSpan, verticalMerge, margins, null);
+    }
+
+    public TableCellContent(
+            List<ContentBlock> content,
+            CellVerticalAlignment verticalAlignment,
+            Integer columnSpan,
+            CellVerticalMerge verticalMerge,
+            CellMargins margins,
+            String backgroundColor) {
 
         Objects.requireNonNull(content, "Content must not be null");
 
@@ -61,6 +72,7 @@ public final class TableCellContent implements ContentBlock {
         this.columnSpan = columnSpan;
         this.verticalMerge = verticalMerge;
         this.margins = margins;
+        this.backgroundColor = backgroundColor;
     }
 
     public List<ContentBlock> getContent() {
@@ -81,5 +93,9 @@ public final class TableCellContent implements ContentBlock {
 
     public CellMargins getMargins() {
         return margins;
+    }
+
+    public String getBackgroundColor() {
+        return backgroundColor;
     }
 }
