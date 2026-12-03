@@ -369,6 +369,29 @@ class TableContentTest {
 
             assertNull(cell.getMargins());
         }
+
+        @Test
+        @DisplayName("Сохраняет заданный цвет заливки")
+        void shouldStoreBackgroundColor() {
+            TableCellContent cell = new TableCellContent(
+                    List.of(createContentBlock()),
+                    null,
+                    null,
+                    null,
+                    null,
+                    "FF0000");
+
+            assertEquals("FF0000", cell.getBackgroundColor());
+        }
+
+        @Test
+        @DisplayName("Цвет заливки не задан по умолчанию")
+        void shouldHaveNullBackgroundColorByDefault() {
+            TableCellContent cell = new TableCellContent(
+                    List.of(createContentBlock()));
+
+            assertNull(cell.getBackgroundColor());
+        }
     }
 
     // =====================================================================
