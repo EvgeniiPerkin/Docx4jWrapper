@@ -23,12 +23,14 @@ import org.docx4j.jaxb.Context;
 import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.CTHeight;
+import org.docx4j.wml.CTShd;
 import org.docx4j.wml.CTVerticalJc;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.STBorder;
 import org.docx4j.wml.STHeightRule;
+import org.docx4j.wml.STShd;
 import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
@@ -85,6 +87,8 @@ public final class Docx4jTableApplier {
         applyVerticalMerge(cell, cellContent.getVerticalMerge());
 
         applyCellMargins(cell, cellContent.getMargins());
+
+        applyBackgroundColor(cell, cellContent.getBackgroundColor());
 
         for (ContentBlock block : cellContent.getContent()) {
             cell.getContent().add(contentApplier.apply(block));
@@ -484,6 +488,27 @@ public final class Docx4jTableApplier {
         if (margins.getLeft() != null) {
             tcMar.setLeft(createMarginWidth(factory, margins.getLeft()));
         }
+    }
+
+    private void applyBackgroundColor(Tc cell, String backgroundColor) {
+        if (backgroundColor == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TcPr tcPr = cell.getTcPr();
+        if (tcPr == null) {
+            tcPr = factory.createTcPr();
+            cell.setTcPr(tcPr);
+        }
+
+        CTShd shd = factory.createCTShd();
+        shd.setVal(STShd.CLEAR);
+        shd.setColor("auto");
+        shd.setFill(backgroundColor);
+
+        tcPr.setShd(shd);
     }
 
     private TblWidth createMarginWidth(ObjectFactory factory, BigInteger value) {
