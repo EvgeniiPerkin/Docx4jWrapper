@@ -143,4 +143,41 @@ public class TableSettingsTest {
 
         assertNull(settings.getTableBorders());
     }
+
+    @Test
+    @DisplayName("Сохраняет размер границ таблицы")
+    void shouldStoreBorderSize() {
+        BorderSize borderSize = new BorderSize(
+                1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true,
+                null,
+                null,
+                null,
+                borderSize
+        );
+
+        assertEquals(borderSize, settings.getBorderSize());
+        assertEquals(1.0, settings.getBorderSize().getTop());
+        assertEquals(2.0, settings.getBorderSize().getBottom());
+        assertEquals(3.0, settings.getBorderSize().getLeft());
+        assertEquals(4.0, settings.getBorderSize().getRight());
+        assertEquals(5.0, settings.getBorderSize().getInsideH());
+        assertEquals(6.0, settings.getBorderSize().getInsideV());
+    }
+
+    @Test
+    @DisplayName("Старый конструктор возвращает null для размера границ")
+    void oldConstructor_returnsNullBorderSize() {
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true
+        );
+
+        assertNull(settings.getBorderSize());
+    }
 }
