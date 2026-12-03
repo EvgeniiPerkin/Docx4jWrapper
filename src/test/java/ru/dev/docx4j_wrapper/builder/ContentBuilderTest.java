@@ -1727,6 +1727,78 @@ class ContentBuilderTest {
             assertNull(extractTrHeight(r3));
         }
 
+        @Test
+        @DisplayName("Цвет заливки ячеек сохраняется после save/reload")
+        void shouldPreserveCellBackgroundColorAfterReload() throws Exception {
+            TableCellContent cell1 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Cell 1").build())
+                    .backgroundColor("FF0000")
+                    .build();
+
+            TableCellContent cell2 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Cell 2").build())
+                    .backgroundColor("00FF00")
+                    .build();
+
+            TableCellContent cell3 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Cell 3").build())
+                    .backgroundColor("0000FF")
+                    .build();
+
+            TableCellContent cell4 = new TableCellBuilder()
+                    .add(new ParagraphBuilder().text("Cell 4").build())
+                    .build();
+
+            TableContent table = new TableBuilder()
+                    .add(new TableRowBuilder()
+                            .add(cell1)
+                            .add(cell2)
+                            .add(cell3)
+                            .add(cell4)
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            Tr resultRow = (Tr) XmlUtils.unwrap(resultTable.getContent().get(0));
+
+            Tc resultCell1 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(0));
+            Tc resultCell2 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(1));
+            Tc resultCell3 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(2));
+            Tc resultCell4 = (Tc) XmlUtils.unwrap(resultRow.getContent().get(3));
+
+            // Ячейка 1: FF0000
+            assertNotNull(resultCell1.getTcPr());
+            assertNotNull(resultCell1.getTcPr().getShd());
+            assertEquals("FF0000", resultCell1.getTcPr().getShd().getFill());
+
+            // Ячейка 2: 00FF00
+            assertNotNull(resultCell2.getTcPr());
+            assertNotNull(resultCell2.getTcPr().getShd());
+            assertEquals("00FF00", resultCell2.getTcPr().getShd().getFill());
+
+            // Ячейка 3: 0000FF
+            assertNotNull(resultCell3.getTcPr());
+            assertNotNull(resultCell3.getTcPr().getShd());
+            assertEquals("0000FF", resultCell3.getTcPr().getShd().getFill());
+
+            // Ячейка 4: без backgroundColor — заливки нет
+            if (resultCell4.getTcPr() != null) {
+                assertNull(resultCell4.getTcPr().getShd());
+            }
+        }
+
         private Boolean extractTblHeader(Tr row) {
             TrPr trPr = row.getTrPr();
             if (trPr == null) {
