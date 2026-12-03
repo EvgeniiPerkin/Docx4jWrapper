@@ -144,7 +144,64 @@ class TableCellBuilderTest {
     }
 
     // =====================================================================
-    // 5. Некорректные аргументы
+    // 5. Цвет фона ячейки
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Цвет фона ячейки")
+    class BackgroundColor {
+
+        @Test
+        @DisplayName("Цвет сохраняется в модели")
+        void shouldPreserveBackgroundColor() {
+            TableCellContent cell = new TableCellBuilder()
+                    .add(paragraph("Первый"))
+                    .backgroundColor("FF00AA")
+                    .build();
+
+            assertEquals("FF00AA", cell.getBackgroundColor());
+        }
+
+        @Test
+        @DisplayName("Цвет приводится к верхнему регистру")
+        void shouldNormalizeBackgroundColorToUpperCase() {
+            TableCellContent cell = new TableCellBuilder()
+                    .add(paragraph("Первый"))
+                    .backgroundColor("ff00aa")
+                    .build();
+
+            assertEquals("FF00AA", cell.getBackgroundColor());
+        }
+
+        @Test
+        @DisplayName("Цвет не задан по умолчанию")
+        void shouldUseNullBackgroundColorByDefault() {
+            TableCellContent cell = new TableCellBuilder()
+                    .add(paragraph("Первый"))
+                    .build();
+
+            assertNull(cell.getBackgroundColor());
+        }
+
+        @Test
+        @DisplayName("backgroundColor(null) → NullPointerException")
+        void shouldThrowWhenBackgroundColorIsNull() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableCellBuilder().backgroundColor(null),
+                    "backgroundColor(null) should throw NullPointerException");
+        }
+
+        @Test
+        @DisplayName("Некорректный HEX → IllegalArgumentException")
+        void shouldThrowWhenBackgroundColorIsInvalid() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableCellBuilder().backgroundColor("GGGGGG"),
+                    "invalid hex should throw IllegalArgumentException");
+        }
+    }
+
+    // =====================================================================
+    // 6. Некорректные аргументы
     // =====================================================================
 
     @Nested
