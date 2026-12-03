@@ -10,12 +10,13 @@ public class TableSettings {
     private final TableIndent indent;
     private final TableCellSpacing cellSpacing;
     private final TableBorders tableBorders;
+    private final BorderSize borderSize;
 
     public TableSettings(
             Double width,
             TableAlignment alignment,
             Boolean borders) {
-        this(width, alignment, borders, null, null, null);
+        this(width, alignment, borders, null, null, null, null);
     }
 
     public TableSettings(
@@ -23,7 +24,7 @@ public class TableSettings {
             TableAlignment alignment,
             Boolean borders,
             TableIndent indent) {
-        this(width, alignment, borders, indent, null, null);
+        this(width, alignment, borders, indent, null, null, null);
     }
 
     public TableSettings(
@@ -32,7 +33,7 @@ public class TableSettings {
             Boolean borders,
             TableIndent indent,
             TableCellSpacing cellSpacing) {
-        this(width, alignment, borders, indent, cellSpacing, null);
+        this(width, alignment, borders, indent, cellSpacing, null, null);
     }
 
     public TableSettings(
@@ -42,12 +43,24 @@ public class TableSettings {
             TableIndent indent,
             TableCellSpacing cellSpacing,
             TableBorders tableBorders) {
+        this(width, alignment, borders, indent, cellSpacing, tableBorders, null);
+    }
+
+    public TableSettings(
+            Double width,
+            TableAlignment alignment,
+            Boolean borders,
+            TableIndent indent,
+            TableCellSpacing cellSpacing,
+            TableBorders tableBorders,
+            BorderSize borderSize) {
         this.width = width;
         this.alignment = alignment;
         this.borders = borders;
         this.indent = indent;
         this.cellSpacing = cellSpacing;
         this.tableBorders = tableBorders;
+        this.borderSize = borderSize;
     }
 
     public Double getWidth() {
@@ -72,5 +85,9 @@ public class TableSettings {
 
     public TableBorders getTableBorders() {
         return tableBorders;
+    }
+
+    public BorderSize getBorderSize() {
+        return borderSize;
     }
 }
