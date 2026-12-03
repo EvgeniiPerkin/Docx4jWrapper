@@ -17,6 +17,7 @@ import jakarta.xml.bind.JAXBElement;
 import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.CTHeight;
+import org.docx4j.wml.CTShd;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
 import org.docx4j.wml.STBorder;
@@ -29,6 +30,7 @@ import org.docx4j.wml.TblPr;
 import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.TcMar;
+import org.docx4j.wml.TcPr;
 import org.docx4j.wml.Tr;
 import org.docx4j.wml.TrPr;
 import org.junit.jupiter.api.DisplayName;
@@ -854,6 +856,80 @@ class Docx4jTableApplierTest {
                 assertNotSame(all.get(i), all.get(j));
             }
         }
+    }
+
+    @Test
+    @DisplayName("Цвет заливки ячейки записывается в TcPr/Shd/Fill")
+    void shouldApplyCellBackgroundColor() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                null,
+                null,
+                "FF0000");
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(cell.getTcPr());
+        CTShd shd = cell.getTcPr().getShd();
+        assertNotNull(shd);
+        assertEquals("FF0000", shd.getFill());
+    }
+
+    @Test
+    @DisplayName("TcPr не создаётся, когда backgroundColor == null и нет других настроек")
+    void shouldNotCreateTcPrWhenBackgroundColorIsNull() {
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                null,
+                null,
+                null,
+                null,
+                null);
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        assertNull(cell.getTcPr());
+    }
+
+    @Test
+    @DisplayName("Заливка не затирает GridSpan, выравнивание и другие свойства TcPr")
+    void shouldPreserveOtherCellPropertiesWhenApplyingBackgroundColor() {
+        CellMargins margins = new CellMargins(
+                BigInteger.valueOf(100),
+                BigInteger.valueOf(200),
+                BigInteger.valueOf(300),
+                BigInteger.valueOf(400));
+
+        TableCellContent content = new TableCellContent(
+                List.of(),
+                CellVerticalAlignment.TOP,
+                2,
+                null,
+                margins,
+                "FF0000");
+
+        Tc cell = new Docx4jTableApplier().apply(content);
+
+        TcPr tcPr = cell.getTcPr();
+        assertNotNull(tcPr);
+
+        // Заливка применена.
+        assertNotNull(tcPr.getShd());
+        assertEquals("FF0000", tcPr.getShd().getFill());
+
+        // GridSpan сохранён.
+        assertNotNull(tcPr.getGridSpan());
+        assertEquals(BigInteger.valueOf(2), tcPr.getGridSpan().getVal());
+
+        // Вертикальное выравнивание сохранено.
+        assertNotNull(tcPr.getVAlign());
+        assertEquals(STVerticalJc.TOP, tcPr.getVAlign().getVal());
+
+        // Отступы сохранены.
+        assertNotNull(tcPr.getTcMar());
+        assertEquals(BigInteger.valueOf(100), tcPr.getTcMar().getTop().getW());
     }
 
     @Test
