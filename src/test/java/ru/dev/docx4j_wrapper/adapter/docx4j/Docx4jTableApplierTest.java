@@ -42,6 +42,7 @@ import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.BorderSize;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.TableBorders;
@@ -317,6 +318,68 @@ class Docx4jTableApplierTest {
         Tbl table = new Docx4jTableApplier().apply(content);
 
         assertNull(table.getTblPr());
+    }
+
+    @Test
+    @DisplayName("Пользовательская толщина границ применяется к sz")
+    void shouldApplyCustomBorderSize() {
+        BorderSize borderSize = new BorderSize(
+                1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+
+        TableContent content = new TableBuilder()
+                .borders(true)
+                .borderSize(borderSize)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals(BigInteger.valueOf(8), borders.getTop().getSz());
+        assertEquals(BigInteger.valueOf(8), borders.getBottom().getSz());
+        assertEquals(BigInteger.valueOf(8), borders.getLeft().getSz());
+        assertEquals(BigInteger.valueOf(8), borders.getRight().getSz());
+        assertEquals(BigInteger.valueOf(8), borders.getInsideH().getSz());
+        assertEquals(BigInteger.valueOf(8), borders.getInsideV().getSz());
+    }
+
+    @Test
+    @DisplayName("Разная толщина для каждой стороны границ")
+    void shouldApplyDifferentBorderSizesPerSide() {
+        BorderSize borderSize = new BorderSize(
+                1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+
+        TableContent content = new TableBuilder()
+                .borders(true)
+                .borderSize(borderSize)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals(BigInteger.valueOf(8), borders.getTop().getSz());
+        assertEquals(BigInteger.valueOf(16), borders.getBottom().getSz());
+        assertEquals(BigInteger.valueOf(24), borders.getLeft().getSz());
+        assertEquals(BigInteger.valueOf(32), borders.getRight().getSz());
+        assertEquals(BigInteger.valueOf(40), borders.getInsideH().getSz());
+        assertEquals(BigInteger.valueOf(48), borders.getInsideV().getSz());
+    }
+
+    @Test
+    @DisplayName("Без пользовательской толщины sz остаётся по умолчанию (4)")
+    void shouldUseDefaultBorderSizeWhenNull() {
+        TableContent content = new TableBuilder()
+                .borders(true)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals(BigInteger.valueOf(4), borders.getTop().getSz());
+        assertEquals(BigInteger.valueOf(4), borders.getBottom().getSz());
+        assertEquals(BigInteger.valueOf(4), borders.getLeft().getSz());
+        assertEquals(BigInteger.valueOf(4), borders.getRight().getSz());
+        assertEquals(BigInteger.valueOf(4), borders.getInsideH().getSz());
+        assertEquals(BigInteger.valueOf(4), borders.getInsideV().getSz());
     }
 
     @Test
