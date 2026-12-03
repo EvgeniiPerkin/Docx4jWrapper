@@ -23,4 +23,8 @@ public final class Docx4jUnitConverter {
     public static double dxaToCm(long dxa) {
         return dxa * 2.54 / 1440.0;
     }
+
+    public static long ptToBorderSize(double pt) {
+        return Math.round(pt * 8.0);
+    }
 }
