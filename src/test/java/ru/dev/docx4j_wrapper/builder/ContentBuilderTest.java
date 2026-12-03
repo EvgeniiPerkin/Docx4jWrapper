@@ -54,6 +54,7 @@ import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
+import ru.dev.docx4j_wrapper.settings.BorderSize;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
@@ -1070,6 +1071,72 @@ class ContentBuilderTest {
             CTBorder insideV = borders.getInsideV();
             assertNotNull(insideV);
             assertEquals(STBorder.NONE, insideV.getVal());
+        }
+
+        @Test
+        @DisplayName("Толщина границ сохраняется после save/reload")
+        void shouldPreserveBorderSizesAfterReload() throws Exception {
+            TableContent table = new TableBuilder()
+                    .tableBorders(new TableBorders(
+                            true, true, true, true, true, true))
+                    .borderSize(new BorderSize(
+                            1.0, 2.0, 3.0, 4.0, 5.0, 6.0))
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Тестовая ячейка")
+                                            .build())
+                                    .build())
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            TblPr properties = resultTable.getTblPr();
+            TblBorders borders = properties.getTblBorders();
+
+            assertNotNull(borders);
+
+            CTBorder top = borders.getTop();
+            assertNotNull(top);
+            assertEquals(STBorder.SINGLE, top.getVal());
+            assertEquals(BigInteger.valueOf(8), top.getSz());
+
+            CTBorder bottom = borders.getBottom();
+            assertNotNull(bottom);
+            assertEquals(STBorder.SINGLE, bottom.getVal());
+            assertEquals(BigInteger.valueOf(16), bottom.getSz());
+
+            CTBorder left = borders.getLeft();
+            assertNotNull(left);
+            assertEquals(STBorder.SINGLE, left.getVal());
+            assertEquals(BigInteger.valueOf(24), left.getSz());
+
+            CTBorder right = borders.getRight();
+            assertNotNull(right);
+            assertEquals(STBorder.SINGLE, right.getVal());
+            assertEquals(BigInteger.valueOf(32), right.getSz());
+
+            CTBorder insideH = borders.getInsideH();
+            assertNotNull(insideH);
+            assertEquals(STBorder.SINGLE, insideH.getVal());
+            assertEquals(BigInteger.valueOf(40), insideH.getSz());
+
+            CTBorder insideV = borders.getInsideV();
+            assertNotNull(insideV);
+            assertEquals(STBorder.SINGLE, insideV.getVal());
+            assertEquals(BigInteger.valueOf(48), insideV.getSz());
         }
 
         @Test
