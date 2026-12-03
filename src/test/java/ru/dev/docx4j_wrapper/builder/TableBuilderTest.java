@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.BorderSize;
 import ru.dev.docx4j_wrapper.settings.TableBorders;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
@@ -275,6 +276,46 @@ class TableBuilderTest {
 
             assertEquals(true, table.getSettings().getBorders());
             assertNull(table.getSettings().getTableBorders());
+        }
+    }
+
+    @Nested
+    @DisplayName("Размер границ таблицы")
+    class TableBorderSize {
+
+        @Test
+        @DisplayName("build() сохраняет заданный размер границ")
+        void shouldPreserveBorderSize() {
+            BorderSize borderSize = new BorderSize(
+                    1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+
+            TableContent table = new TableBuilder()
+                    .borderSize(borderSize)
+                    .build();
+
+            assertEquals(borderSize, table.getSettings().getBorderSize());
+            assertEquals(1.0, table.getSettings().getBorderSize().getTop());
+            assertEquals(2.0, table.getSettings().getBorderSize().getBottom());
+            assertEquals(3.0, table.getSettings().getBorderSize().getLeft());
+            assertEquals(4.0, table.getSettings().getBorderSize().getRight());
+            assertEquals(5.0, table.getSettings().getBorderSize().getInsideH());
+            assertEquals(6.0, table.getSettings().getBorderSize().getInsideV());
+        }
+
+        @Test
+        @DisplayName("По умолчанию размер границ не задан")
+        void shouldUseNullBorderSizeByDefault() {
+            TableContent table = new TableBuilder().build();
+
+            assertNull(table.getSettings().getBorderSize());
+        }
+
+        @Test
+        @DisplayName("borderSize(null) → NullPointerException")
+        void shouldThrowWhenBorderSizeIsNull() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableBuilder().borderSize(null),
+                    "borderSize(null) should throw NullPointerException");
         }
     }
 
