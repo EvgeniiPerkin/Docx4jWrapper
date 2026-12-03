@@ -2,6 +2,7 @@ package ru.dev.docx4j_wrapper.builder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ContentBlock;
@@ -17,6 +18,7 @@ public final class TableCellBuilder {
     private Integer columnSpan;
     private CellVerticalMerge verticalMerge;
     private CellMargins margins;
+    private String backgroundColor;
 
     public TableCellBuilder add(ContentBlock block) {
         Objects.requireNonNull(block, "ContentBlock must not be null");
@@ -25,7 +27,7 @@ public final class TableCellBuilder {
     }
 
     public TableCellContent build() {
-        return new TableCellContent(content, verticalAlignment, columnSpan, verticalMerge, margins);
+        return new TableCellContent(content, verticalAlignment, columnSpan, verticalMerge, margins, backgroundColor);
     }
 
     public TableCellBuilder verticalAlignment(CellVerticalAlignment verticalAlignment) {
@@ -53,6 +55,18 @@ public final class TableCellBuilder {
 
     public TableCellBuilder margins(CellMargins margins) {
         this.margins = Objects.requireNonNull(margins, "margins");
+        return this;
+    }
+
+    public TableCellBuilder backgroundColor(String color) {
+        Objects.requireNonNull(color, "color must not be null");
+
+        if (!color.matches("[0-9a-fA-F]{6}")) {
+            throw new IllegalArgumentException(
+                    "color must be a 6-digit hex value");
+        }
+
+        this.backgroundColor = color.toUpperCase(Locale.ROOT);
         return this;
     }
 }
