@@ -8,6 +8,7 @@ import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.BorderSize;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
@@ -126,7 +127,8 @@ public final class Docx4jTableApplier {
             applyBorders(
                     table,
                     tableContent.getSettings().getBorders(),
-                    tableContent.getSettings().getTableBorders()
+                    tableContent.getSettings().getTableBorders(),
+                    tableContent.getSettings().getBorderSize()
             );
             applyTableIndent(table, tableContent.getSettings().getIndent());
             applyCellSpacing(table, tableContent.getSettings().getCellSpacing());
@@ -202,7 +204,8 @@ public final class Docx4jTableApplier {
     private void applyBorders(
             Tbl table,
             Boolean defaultBorders,
-            ru.dev.docx4j_wrapper.settings.TableBorders individualBorders) {
+            ru.dev.docx4j_wrapper.settings.TableBorders individualBorders,
+            BorderSize borderSize) {
 
         Boolean topEffective = effectiveBorder(
                 individualBorders != null ? individualBorders.getTop() : null,
@@ -240,22 +243,34 @@ public final class Docx4jTableApplier {
         TblBorders tblBorders = factory.createTblBorders();
 
         if (topEffective != null) {
-            tblBorders.setTop(createBorder(factory, topEffective));
+            tblBorders.setTop(createBorder(
+                    factory, topEffective,
+                    borderSize != null ? borderSize.getTop() : null));
         }
         if (bottomEffective != null) {
-            tblBorders.setBottom(createBorder(factory, bottomEffective));
+            tblBorders.setBottom(createBorder(
+                    factory, bottomEffective,
+                    borderSize != null ? borderSize.getBottom() : null));
         }
         if (leftEffective != null) {
-            tblBorders.setLeft(createBorder(factory, leftEffective));
+            tblBorders.setLeft(createBorder(
+                    factory, leftEffective,
+                    borderSize != null ? borderSize.getLeft() : null));
         }
         if (rightEffective != null) {
-            tblBorders.setRight(createBorder(factory, rightEffective));
+            tblBorders.setRight(createBorder(
+                    factory, rightEffective,
+                    borderSize != null ? borderSize.getRight() : null));
         }
         if (insideHEffective != null) {
-            tblBorders.setInsideH(createBorder(factory, insideHEffective));
+            tblBorders.setInsideH(createBorder(
+                    factory, insideHEffective,
+                    borderSize != null ? borderSize.getInsideH() : null));
         }
         if (insideVEffective != null) {
-            tblBorders.setInsideV(createBorder(factory, insideVEffective));
+            tblBorders.setInsideV(createBorder(
+                    factory, insideVEffective,
+                    borderSize != null ? borderSize.getInsideV() : null));
         }
 
         tblPr.setTblBorders(tblBorders);
@@ -307,13 +322,19 @@ public final class Docx4jTableApplier {
 
     private CTBorder createBorder(
             ObjectFactory factory,
-            boolean enabled) {
+            boolean enabled,
+            Double sizePt) {
 
         CTBorder border = factory.createCTBorder();
 
         if (enabled) {
             border.setVal(STBorder.SINGLE);
-            border.setSz(BigInteger.valueOf(4));
+
+            long size = sizePt != null
+                    ? Docx4jUnitConverter.ptToBorderSize(sizePt)
+                    : 4L;
+
+            border.setSz(BigInteger.valueOf(size));
             border.setColor("000000");
         } else {
             border.setVal(STBorder.NONE);
