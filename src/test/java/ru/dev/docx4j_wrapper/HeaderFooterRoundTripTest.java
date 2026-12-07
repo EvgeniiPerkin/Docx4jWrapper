@@ -1,0 +1,298 @@
+package ru.dev.docx4j_wrapper;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import java.io.File;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.docx4j.XmlUtils;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.relationships.Relationship;
+import org.docx4j.wml.CTRel;
+import org.docx4j.wml.FooterReference;
+import org.docx4j.wml.Ftr;
+import org.docx4j.wml.Hdr;
+import org.docx4j.wml.HdrFtrRef;
+import org.docx4j.wml.HeaderReference;
+import org.docx4j.wml.P;
+import org.docx4j.wml.R;
+import org.docx4j.wml.SectPr;
+import org.docx4j.wml.Tbl;
+import org.docx4j.wml.Tc;
+import org.docx4j.wml.Text;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import ru.dev.docx4j_wrapper.builder.DocumentBuilder;
+import ru.dev.docx4j_wrapper.builder.FooterBuilder;
+import ru.dev.docx4j_wrapper.builder.HeaderBuilder;
+import ru.dev.docx4j_wrapper.builder.HeaderFooterBuilder;
+import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
+import ru.dev.docx4j_wrapper.builder.TableBuilder;
+import ru.dev.docx4j_wrapper.builder.TableCellBuilder;
+import ru.dev.docx4j_wrapper.builder.TableRowBuilder;
+import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.content.TableContent;
+import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.core.DocumentFactory;
+import ru.dev.docx4j_wrapper.settings.MarginSettings;
+import ru.dev.docx4j_wrapper.settings.PageSettings;
+import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.enums.Orientation;
+import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+
+/**
+ * Round-trip тесты: полный цикл «создать → сохранить → загрузить» для
+ * таблиц в колонтитулах и подвалах.
+ *
+ * <p>Проверяется, что DOCX-файл после сохранения действительно содержит
+ * таблицы в {@code HeaderPart}/{@code FooterPart}, а не только корректную
+ * внутреннюю структуру docx4j.</p>
+ */
+@DisplayName("Round-trip: таблицы в колонтитулах")
+class HeaderFooterRoundTripTest {
+
+    @Test
+    @DisplayName("Таблицы в Header и Footer сохраняются после save/reload")
+    void shouldPreserveHeaderAndFooterTablesAfterReload(@TempDir Path tempDir)
+            throws Exception {
+
+        // 1. Создаём документ через публичный API
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        // 2. Добавляем таблицы в Header и Footer
+        builder.section()
+                .id("section-1")
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .defaultHeader(new HeaderBuilder()
+                                .add(headerTable())
+                                .build())
+                        .defaultFooter(new FooterBuilder()
+                                .add(footerTable())
+                                .build())
+                        .build())
+                .apply();
+
+        // 3. Сохраняем DOCX
+        File file = tempDir.resolve("header-footer-tables.docx").toFile();
+        context.getWordPackage().save(file);
+
+        // Копия в target/test-docs для визуального просмотра
+        Path targetDir = Path.of("target", "test-docs");
+        Files.createDirectories(targetDir);
+        Files.copy(
+                file.toPath(),
+                targetDir.resolve("header-footer-tables.docx"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        // 4. Загружаем DOCX заново
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+
+        // 5. Проверяем ссылки из секции
+        SectPr sectPr = mainPart.getJaxbElement().getBody().getSectPr();
+        HeaderReference headerRef =
+                findReference(sectPr, HdrFtrRef.DEFAULT, HeaderReference.class);
+        FooterReference footerRef =
+                findReference(sectPr, HdrFtrRef.DEFAULT, FooterReference.class);
+        assertNotNull(headerRef, "SectPr should contain a DEFAULT HeaderReference");
+        assertNotNull(footerRef, "SectPr should contain a DEFAULT FooterReference");
+
+        // Разрешаем ссылки в части пакета
+        Part headerPart = resolveReference(mainPart, headerRef.getId());
+        Part footerPart = resolveReference(mainPart, footerRef.getId());
+        assertInstanceOf(HeaderPart.class, headerPart,
+                "HeaderReference should resolve to HeaderPart");
+        assertInstanceOf(FooterPart.class, footerPart,
+                "FooterReference should resolve to FooterPart");
+
+        // Проверяем содержимое HeaderPart: таблица с ожидаемым текстом
+        Hdr hdr = ((HeaderPart) headerPart).getJaxbElement();
+        Tbl headerTbl = findTable(hdr.getContent());
+        assertNotNull(headerTbl, "HeaderPart should contain a table");
+        assertEquals(List.of("Header A", "Header B"), extractCellTexts(headerTbl),
+                "Header table should preserve cell texts");
+
+        // Проверяем содержимое FooterPart: таблица с ожидаемым текстом
+        Ftr ftr = ((FooterPart) footerPart).getJaxbElement();
+        Tbl footerTbl = findTable(ftr.getContent());
+        assertNotNull(footerTbl, "FooterPart should contain a table");
+        assertEquals(List.of("Footer A", "Footer B"), extractCellTexts(footerTbl),
+                "Footer table should preserve cell texts");
+    }
+
+    // ---------------------------------------------------------------------
+    // Helpers: построение содержимого
+    // ---------------------------------------------------------------------
+
+    private TableContent headerTable() {
+        return new TableBuilder()
+                .borders(true)
+                .add(new TableRowBuilder()
+                        .add(new TableCellBuilder()
+                                .add(paragraph("Header A"))
+                                .build())
+                        .add(new TableCellBuilder()
+                                .add(paragraph("Header B"))
+                                .build())
+                        .build())
+                .build();
+    }
+
+    private TableContent footerTable() {
+        return new TableBuilder()
+                .borders(true)
+                .add(new TableRowBuilder()
+                        .add(new TableCellBuilder()
+                                .add(paragraph("Footer A"))
+                                .build())
+                        .add(new TableCellBuilder()
+                                .add(paragraph("Footer B"))
+                                .build())
+                        .build())
+                .build();
+    }
+
+    private ParagraphContent paragraph(String text) {
+        return new ParagraphBuilder().text(text).build();
+    }
+
+    private PageSettings pageSettings() {
+        return new PageSettings(
+                PageFormat.A4,
+                Orientation.PORTRAIT,
+                new PageSizeSettings(PageFormat.A4, 21.0, 29.7),
+                new MarginSettings(2.0, 2.0, 2.0, 2.0, false),
+                null, // gutter
+                null, // headerFooter
+                null, // border
+                null  // verticalAlignment
+        );
+    }
+
+    // ---------------------------------------------------------------------
+    // Helpers: инспекция загруженного пакета
+    // ---------------------------------------------------------------------
+
+    private <T extends CTRel> T findReference(
+            SectPr sectPr,
+            HdrFtrRef type,
+            Class<T> refClass) {
+
+        return sectPr.getEGHdrFtrReferences().stream()
+                .filter(refClass::isInstance)
+                .map(refClass::cast)
+                .filter(ref -> referenceType(ref) == type)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private HdrFtrRef referenceType(CTRel rel) {
+        if (rel instanceof HeaderReference hr) return hr.getType();
+        if (rel instanceof FooterReference fr) return fr.getType();
+        return null;
+    }
+
+    /**
+     * Разрешает ссылку колонтитула в часть пакета через relationship:
+     * refId → Relationship → target → Part.
+     *
+     * <p>Цель relationship может быть относительной (например,
+     * {@code header1.xml}), поэтому она разрешается относительно
+     * имени основной части ({@code /word/document.xml}).</p>
+     */
+    private Part resolveReference(MainDocumentPart mainDocumentPart, String refId) {
+        Relationship rel = mainDocumentPart.getRelationshipsPart()
+                .getRelationshipByID(refId);
+        assertNotNull(rel, "Relationship should exist for id: " + refId);
+
+        try {
+            URI base = mainDocumentPart.getPartName().getURI();
+            URI target = base.resolve(rel.getTarget());
+            PartName partName = new PartName(target, true);
+            return mainDocumentPart.getPackage().getParts().get(partName);
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                    "Failed to resolve part: " + rel.getTarget(), e);
+        }
+    }
+
+    private Tbl findTable(List<Object> content) {
+        for (Object element : content) {
+            Object unwrapped = XmlUtils.unwrap(element);
+            if (unwrapped instanceof Tbl tbl) {
+                return tbl;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Извлекает текст всех ячеек таблицы в порядке обхода
+     * (строки сверху вниз, ячейки слева направо).
+     */
+    private List<String> extractCellTexts(Tbl table) {
+        List<String> texts = new ArrayList<>();
+        for (Object rowElement : table.getContent()) {
+            Object row = XmlUtils.unwrap(rowElement);
+            if (!(row instanceof org.docx4j.wml.Tr tr)) {
+                continue;
+            }
+            for (Object cellElement : tr.getContent()) {
+                Object cell = XmlUtils.unwrap(cellElement);
+                if (cell instanceof Tc tc) {
+                    texts.add(extractCellText(tc));
+                }
+            }
+        }
+        return texts;
+    }
+
+    /**
+     * Извлекает весь текст из ячейки: обход абзацев, runs и Text-элементов.
+     * Обрабатывает JAXBElement-обёртки (после save/reload).
+     */
+    private String extractCellText(Tc cell) {
+        StringBuilder sb = new StringBuilder();
+        for (Object child : cell.getContent()) {
+            Object p = XmlUtils.unwrap(child);
+            if (p instanceof P paragraph) {
+                for (Object pChild : paragraph.getContent()) {
+                    Object r = XmlUtils.unwrap(pChild);
+                    if (r instanceof R run) {
+                        for (Object rChild : run.getContent()) {
+                            Text t = extractText(rChild);
+                            if (t != null) {
+                                sb.append(t.getValue());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private Text extractText(Object element) {
+        Object unwrapped = XmlUtils.unwrap(element);
+        if (unwrapped instanceof Text text) {
+            return text;
+        }
+        return null;
+    }
+}
