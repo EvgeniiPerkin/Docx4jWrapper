@@ -3,7 +3,6 @@ package ru.dev.docx4j_wrapper.builder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -81,31 +80,9 @@ public final class TableBuilder {
     }
 
     public TableBuilder borderColor(BorderColor borderColor) {
-        Objects.requireNonNull(borderColor, "borderColor must not be null");
-
-        this.borderColor = new BorderColor(
-                normalizeColor(borderColor.getTop()),
-                normalizeColor(borderColor.getBottom()),
-                normalizeColor(borderColor.getLeft()),
-                normalizeColor(borderColor.getRight()),
-                normalizeColor(borderColor.getInsideH()),
-                normalizeColor(borderColor.getInsideV())
-        );
-
+        this.borderColor = Objects.requireNonNull(
+                borderColor, "borderColor must not be null");
         return this;
-    }
-
-    private String normalizeColor(String color) {
-        if (color == null) {
-            return null;
-        }
-
-        if (!color.matches("[0-9a-fA-F]{6}")) {
-            throw new IllegalArgumentException(
-                    "color must be a 6-digit hex value");
-        }
-
-        return color.toUpperCase(Locale.ROOT);
     }
 
     public TableBuilder column(double width) {

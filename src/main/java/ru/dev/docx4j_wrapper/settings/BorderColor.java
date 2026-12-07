@@ -1,5 +1,7 @@
 package ru.dev.docx4j_wrapper.settings;
 
+import java.util.Locale;
+
 /**
  * Цвет границ таблицы.
  *
@@ -7,9 +9,10 @@ package ru.dev.docx4j_wrapper.settings;
  * (ровно 6 символов, без {@code #}). {@code null} означает
  * «цвет не задан» — граница наследует цвет по умолчанию.</p>
  *
- * <p>Модель не выполняет валидацию формата и нормализацию регистра —
- * значение сохраняется в исходном виде. Приведение к uppercase и проверка
- * формата выполняются в {@code TableBuilder}.</p>
+ * <p>Конструктор проверяет формат каждого значения и приводит его к
+ * uppercase: {@code null} сохраняется как есть, корректный шестизначный
+ * HEX приводится к верхнему регистру, любое другое значение вызывает
+ * {@link IllegalArgumentException}.</p>
  */
 public final class BorderColor {
 
@@ -27,12 +30,25 @@ public final class BorderColor {
             String right,
             String insideH,
             String insideV) {
-        this.top = top;
-        this.bottom = bottom;
-        this.left = left;
-        this.right = right;
-        this.insideH = insideH;
-        this.insideV = insideV;
+        this.top = normalize(top);
+        this.bottom = normalize(bottom);
+        this.left = normalize(left);
+        this.right = normalize(right);
+        this.insideH = normalize(insideH);
+        this.insideV = normalize(insideV);
+    }
+
+    private static String normalize(String color) {
+        if (color == null) {
+            return null;
+        }
+
+        if (!color.matches("[0-9a-fA-F]{6}")) {
+            throw new IllegalArgumentException(
+                    "color must be a 6-digit hex value");
+        }
+
+        return color.toUpperCase(Locale.ROOT);
     }
 
     public String getTop() {

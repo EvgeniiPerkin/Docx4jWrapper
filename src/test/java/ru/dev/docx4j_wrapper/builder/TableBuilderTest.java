@@ -393,17 +393,6 @@ class TableBuilderTest {
                     () -> new TableBuilder().borderColor(null),
                     "borderColor(null) should throw NullPointerException");
         }
-
-        @Test
-        @DisplayName("Некорректный HEX вызывает IllegalArgumentException")
-        void shouldThrowWhenBorderColorIsInvalid() {
-            BorderColor invalid = new BorderColor(
-                    "GGGGGG", null, null, null, null, null);
-
-            assertThrows(IllegalArgumentException.class,
-                    () -> new TableBuilder().borderColor(invalid),
-                    "borderColor with invalid hex should throw IllegalArgumentException");
-        }
     }
 
     // =====================================================================

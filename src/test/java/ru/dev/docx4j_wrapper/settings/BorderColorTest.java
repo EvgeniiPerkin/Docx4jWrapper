@@ -88,11 +88,27 @@ public class BorderColorTest {
     }
 
     @Test
-    @DisplayName("Сохраняет исходный регистр значения")
-    void shouldStoreValuesAsProvided() {
+    @DisplayName("Приводит шестизначный HEX к uppercase")
+    void shouldNormalizeToUpperCase() {
         BorderColor color = new BorderColor("ff0000", null, "00ff00", null, null, null);
 
-        assertEquals("ff0000", color.getTop());
-        assertEquals("00ff00", color.getLeft());
+        assertEquals("FF0000", color.getTop());
+        assertEquals("00FF00", color.getLeft());
+    }
+
+    @Test
+    @DisplayName("Некорректный HEX вызывает IllegalArgumentException")
+    void shouldThrowOnInvalidHex() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new BorderColor("GGGGGG", null, null, null, null, null),
+                "invalid hex should throw IllegalArgumentException");
+    }
+
+    @Test
+    @DisplayName("HEX неверной длины вызывает IllegalArgumentException")
+    void shouldThrowOnWrongLength() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new BorderColor(null, "FFF", null, null, null, null),
+                "wrong-length hex should throw IllegalArgumentException");
     }
 }
