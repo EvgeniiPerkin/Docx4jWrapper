@@ -11,6 +11,7 @@ import org.docx4j.wml.Body;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.SectPr;
 import org.docx4j.wml.SectPr.PgMar;
+import org.docx4j.wml.STVerticalJc;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -26,6 +27,7 @@ import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
 import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+import ru.dev.docx4j_wrapper.settings.enums.VerticalAlignment;
 
 @DisplayName("Docx4jPageLayoutApplier")
 class Docx4jPageLayoutApplierTest {
@@ -65,6 +67,18 @@ class Docx4jPageLayoutApplierTest {
             GutterSettings gutter,
             HeaderFooterSettings headerFooter) {
 
+        return pageSettings(gutter, headerFooter, null);
+    }
+
+    /**
+     * Создаёт PageSettings с заданными gutter, headerFooter
+     * и verticalAlignment (null = настройка не задана).
+     */
+    private PageSettings pageSettings(
+            GutterSettings gutter,
+            HeaderFooterSettings headerFooter,
+            VerticalAlignment verticalAlignment) {
+
         return new PageSettings(
                 PageFormat.A4,
                 Orientation.PORTRAIT,
@@ -73,7 +87,7 @@ class Docx4jPageLayoutApplierTest {
                 gutter,
                 headerFooter,
                 null, // border
-                null  // verticalAlignment
+                verticalAlignment
         );
     }
 
@@ -339,6 +353,83 @@ class Docx4jPageLayoutApplierTest {
             assertEquals(
                     BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.5)),
                     pgMar.getRight());
+        }
+    }
+
+    // =====================================================================
+    // 4. Вертикальное выравнивание
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Вертикальное выравнивание")
+    class VerticalAlignmentSetting {
+
+        @Test
+        @DisplayName("TOP → w:vAlign val=top")
+        void shouldSetTopVerticalAlignment() {
+            DocumentContext context = createContext();
+
+            applier.apply(
+                    pageSettings(null, null, VerticalAlignment.TOP),
+                    context);
+
+            assertEquals(
+                    STVerticalJc.TOP,
+                    getBodySectPr(context).getVAlign().getVal());
+        }
+
+        @Test
+        @DisplayName("CENTER → w:vAlign val=center")
+        void shouldSetCenterVerticalAlignment() {
+            DocumentContext context = createContext();
+
+            applier.apply(
+                    pageSettings(null, null, VerticalAlignment.CENTER),
+                    context);
+
+            assertEquals(
+                    STVerticalJc.CENTER,
+                    getBodySectPr(context).getVAlign().getVal());
+        }
+
+        @Test
+        @DisplayName("BOTH → w:vAlign val=both")
+        void shouldSetBothVerticalAlignment() {
+            DocumentContext context = createContext();
+
+            applier.apply(
+                    pageSettings(null, null, VerticalAlignment.BOTH),
+                    context);
+
+            assertEquals(
+                    STVerticalJc.BOTH,
+                    getBodySectPr(context).getVAlign().getVal());
+        }
+
+        @Test
+        @DisplayName("BOTTOM → w:vAlign val=bottom")
+        void shouldSetBottomVerticalAlignment() {
+            DocumentContext context = createContext();
+
+            applier.apply(
+                    pageSettings(null, null, VerticalAlignment.BOTTOM),
+                    context);
+
+            assertEquals(
+                    STVerticalJc.BOTTOM,
+                    getBodySectPr(context).getVAlign().getVal());
+        }
+
+        @Test
+        @DisplayName("без verticalAlignment — w:vAlign не создаётся")
+        void shouldNotSetVAlignWhenAbsent() {
+            DocumentContext context = createContext();
+
+            applier.apply(pageSettings(null, null), context);
+
+            assertNull(
+                    getBodySectPr(context).getVAlign(),
+                    "vAlign should be null when not set");
         }
     }
 }
