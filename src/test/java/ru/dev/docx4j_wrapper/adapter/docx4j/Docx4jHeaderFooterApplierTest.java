@@ -15,6 +15,7 @@ import org.docx4j.openpackaging.parts.PartName;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTRel;
 import org.docx4j.wml.Ftr;
 import org.docx4j.wml.FooterReference;
@@ -501,6 +502,78 @@ class Docx4jHeaderFooterApplierTest {
             assertThrows(NullPointerException.class,
                     () -> applier.apply(content, mainDocumentPart, null),
                     "apply(..., ..., null) should throw NullPointerException");
+        }
+
+        // -----------------------------------------------------------------
+        // 3.7. titlePg
+        // -----------------------------------------------------------------
+
+        @Test
+        @DisplayName("FIRST header задан → titlePg установлен")
+        void firstPageHeader_setsTitlePg() {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .firstPageHeader(header("fh"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            assertNotNull(sectPr.getTitlePg(),
+                    "titlePg should be set when firstPageHeader is present");
+            assertInstanceOf(BooleanDefaultTrue.class, sectPr.getTitlePg());
+        }
+
+        @Test
+        @DisplayName("FIRST footer задан → titlePg установлен")
+        void firstPageFooter_setsTitlePg() {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .firstPageFooter(footer("ff"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            assertNotNull(sectPr.getTitlePg(),
+                    "titlePg should be set when firstPageFooter is present");
+        }
+
+        @Test
+        @DisplayName("FIRST header и footer заданы → titlePg установлен")
+        void bothFirstVariants_setsTitlePg() {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .firstPageHeader(header("fh"))
+                    .firstPageFooter(footer("ff"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            assertNotNull(sectPr.getTitlePg(),
+                    "titlePg should be set when both FIRST variants are present");
+        }
+
+        @Test
+        @DisplayName("FIRST-варианты отсутствуют → titlePg не установлен")
+        void noFirstVariants_titlePgNotSet() {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .defaultHeader(header("dh"))
+                    .defaultFooter(footer("df"))
+                    .evenHeader(header("eh"))
+                    .evenFooter(footer("ef"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            assertNull(sectPr.getTitlePg(),
+                    "titlePg should not be set when no FIRST variants are present");
+        }
+
+        @Test
+        @DisplayName("Все null → titlePg не установлен")
+        void allNull_titlePgNotSet() {
+            HeaderFooterContent content = new HeaderFooterBuilder().build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            assertNull(sectPr.getTitlePg(),
+                    "titlePg should not be set when all variants are null");
         }
     }
 
