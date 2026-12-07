@@ -2,19 +2,28 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.openpackaging.exceptions.InvalidFormatException;
+import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.PartName;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.relationships.Relationship;
 import org.docx4j.wml.Ftr;
+import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.Hdr;
+import org.docx4j.wml.HdrFtrRef;
+import org.docx4j.wml.HeaderReference;
 import org.docx4j.wml.ObjectFactory;
+import org.docx4j.wml.SectPr;
 
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.FooterContent;
 import ru.dev.docx4j_wrapper.content.HeaderContent;
+import ru.dev.docx4j_wrapper.content.HeaderFooterContent;
 
 /**
  * Создаёт части колонтитулов и подвалов docx4j и заполняет их содержимым.
@@ -30,6 +39,9 @@ import ru.dev.docx4j_wrapper.content.HeaderContent;
  * выполняется отдельно и не входит в обязанности этого класса.</p>
  */
 public final class Docx4jHeaderFooterApplier {
+
+    private static final String HEADER_PART_PREFIX = "/word/header";
+    private static final String FOOTER_PART_PREFIX = "/word/footer";
 
     private final Docx4jContentApplier contentApplier;
 
@@ -112,6 +124,126 @@ public final class Docx4jHeaderFooterApplier {
         for (ContentBlock block : blocks) {
             Objects.requireNonNull(block, "ContentBlock must not be null");
             target.add(contentApplier.apply(block));
+        }
+    }
+
+    /**
+     * Применяет набор колонтитулов и подвалов к секции документа.
+     *
+     * <p>Для каждого заданного (не {@code null}) варианта создаётся
+     * соответствующая часть, добавляется в {@link MainDocumentPart}
+     * через relationship, а ссылка на неё ({@link HeaderReference} или
+     * {@link FooterReference}) добавляется в
+     * {@link SectPr#getEGHdrFtrReferences()}. Варианты со значением
+     * {@code null} пропускаются — части для них не создаются.</p>
+     *
+     * @param content          набор колонтитулов и подвалов
+     * @param mainDocumentPart основная часть документа, к которой
+     *                         привязываются созданные части
+     * @param sectPr           свойства секции, в которые добавляются ссылки
+     */
+    public void apply(
+            HeaderFooterContent content,
+            MainDocumentPart mainDocumentPart,
+            SectPr sectPr) {
+
+        Objects.requireNonNull(content, "HeaderFooterContent must not be null");
+        Objects.requireNonNull(mainDocumentPart, "MainDocumentPart must not be null");
+        Objects.requireNonNull(sectPr, "SectPr must not be null");
+
+        addHeaderIfPresent(content.getFirstPageHeader(),
+                mainDocumentPart, sectPr, HdrFtrRef.FIRST);
+        addFooterIfPresent(content.getFirstPageFooter(),
+                mainDocumentPart, sectPr, HdrFtrRef.FIRST);
+
+        addHeaderIfPresent(content.getDefaultHeader(),
+                mainDocumentPart, sectPr, HdrFtrRef.DEFAULT);
+        addFooterIfPresent(content.getDefaultFooter(),
+                mainDocumentPart, sectPr, HdrFtrRef.DEFAULT);
+
+        addHeaderIfPresent(content.getEvenHeader(),
+                mainDocumentPart, sectPr, HdrFtrRef.EVEN);
+        addFooterIfPresent(content.getEvenFooter(),
+                mainDocumentPart, sectPr, HdrFtrRef.EVEN);
+    }
+
+    private void addHeaderIfPresent(
+            HeaderContent content,
+            MainDocumentPart mainDocumentPart,
+            SectPr sectPr,
+            HdrFtrRef type) {
+
+        if (content == null) {
+            return;
+        }
+
+        PartName partName = nextAvailablePartName(
+                HEADER_PART_PREFIX, mainDocumentPart);
+        HeaderPart part = createHeaderPart(content, partName);
+        Relationship relationship = addTargetPart(mainDocumentPart, part);
+
+        HeaderReference reference = new HeaderReference();
+        reference.setId(relationship.getId());
+        reference.setType(type);
+        sectPr.getEGHdrFtrReferences().add(reference);
+    }
+
+    private void addFooterIfPresent(
+            FooterContent content,
+            MainDocumentPart mainDocumentPart,
+            SectPr sectPr,
+            HdrFtrRef type) {
+
+        if (content == null) {
+            return;
+        }
+
+        PartName partName = nextAvailablePartName(
+                FOOTER_PART_PREFIX, mainDocumentPart);
+        FooterPart part = createFooterPart(content, partName);
+        Relationship relationship = addTargetPart(mainDocumentPart, part);
+
+        FooterReference reference = new FooterReference();
+        reference.setId(relationship.getId());
+        reference.setType(type);
+        sectPr.getEGHdrFtrReferences().add(reference);
+    }
+
+    private Relationship addTargetPart(
+            MainDocumentPart mainDocumentPart,
+            Part part) {
+
+        try {
+            return mainDocumentPart.addTargetPart(part);
+        } catch (InvalidFormatException e) {
+            throw new IllegalStateException(
+                "Failed to add part: " + part.getPartName(), e);
+        }
+    }
+
+    /**
+     * Возвращает первое свободное имя части вида {@code prefix + N + ".xml"}
+     * (N начинается с 1), не занятное в пакете.
+     */
+    private PartName nextAvailablePartName(
+            String prefix,
+            MainDocumentPart mainDocumentPart) {
+
+        Set<PartName> existing = mainDocumentPart.getPackage()
+                .getParts().getParts().keySet();
+        int n = 1;
+        while (true) {
+            PartName candidate;
+            try {
+                candidate = new PartName(prefix + n + ".xml");
+            } catch (InvalidFormatException e) {
+                throw new IllegalStateException(
+                    "Failed to create PartName: " + prefix + n + ".xml", e);
+            }
+            if (!existing.contains(candidate)) {
+                return candidate;
+            }
+            n++;
         }
     }
 }
