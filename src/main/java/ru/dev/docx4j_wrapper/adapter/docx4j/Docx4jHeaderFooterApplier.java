@@ -8,11 +8,13 @@ import org.docx4j.jaxb.Context;
 import org.docx4j.openpackaging.exceptions.InvalidFormatException;
 import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.WordprocessingML.DocumentSettingsPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
 import org.docx4j.wml.BooleanDefaultTrue;
+import org.docx4j.wml.CTSettings;
 import org.docx4j.wml.Ftr;
 import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.Hdr;
@@ -168,6 +170,7 @@ public final class Docx4jHeaderFooterApplier {
                 mainDocumentPart, sectPr, HdrFtrRef.EVEN);
 
         applyTitlePg(content, sectPr);
+        applyEvenAndOddHeaders(content, mainDocumentPart);
     }
 
     /**
@@ -192,6 +195,45 @@ public final class Docx4jHeaderFooterApplier {
         if (hasFirstPage) {
             sectPr.setTitlePg(new BooleanDefaultTrue());
         }
+    }
+
+    /**
+     * Устанавливает {@code w:evenAndOddHeaders} в {@code SettingsPart},
+     * если задан хотя бы один EVEN-вариант колонтитула или подвала.
+     *
+     * <p>Флаг {@code w:evenAndOddHeaders} на уровне документа сообщает Word,
+     * что чётные и нечётные страницы используют разные колонтитулы.
+     * Без этого флага ссылки
+     * {@code w:headerReference w:type="even"} и
+     * {@code w:footerReference w:type="even"} игнорируются.</p>
+     *
+     * <p>Метод идемпотентен: повторный вызов не создаёт дубликаты
+     * настроек и не сбрасывает уже установленные параметры.</p>
+     *
+     * @param content          набор колонтитулов и подвалов
+     * @param mainDocumentPart основная часть документа
+     */
+    private void applyEvenAndOddHeaders(
+            HeaderFooterContent content,
+            MainDocumentPart mainDocumentPart) {
+
+        boolean hasEvenPage = content.getEvenHeader() != null
+                || content.getEvenFooter() != null;
+
+        if (!hasEvenPage) {
+            return;
+        }
+
+        DocumentSettingsPart settingsPart;
+        try {
+            settingsPart = mainDocumentPart.getDocumentSettingsPart(true);
+        } catch (InvalidFormatException e) {
+            throw new IllegalStateException(
+                "Failed to get or create SettingsPart", e);
+        }
+
+        CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+        settings.setEvenAndOddHeaders(new BooleanDefaultTrue());
     }
 
     private void addHeaderIfPresent(
