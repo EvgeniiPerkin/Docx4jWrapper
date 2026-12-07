@@ -611,6 +611,97 @@ class HeaderFooterRoundTripTest {
                         + "(inherits from section 1)");
     }
 
+    @Test
+    @DisplayName("Частичное наследование: собственный header, наследуемый footer")
+    void shouldInheritOnlyMissingFooterWhenHeaderIsSet(
+            @TempDir Path tempDir) throws Exception {
+
+        // 1. Секция 1: DEFAULT header + DEFAULT footer
+        //    Секция 2: только DEFAULT header (footer не задан)
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        builder.section()
+                .id("section-1")
+                .sectionBreak(SectionBreak.NEXT_PAGE)
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .defaultHeader(new HeaderBuilder()
+                                .add(paragraph("Sec1 Header"))
+                                .build())
+                        .defaultFooter(new FooterBuilder()
+                                .add(paragraph("Sec1 Footer"))
+                                .build())
+                        .build())
+                .apply();
+
+        builder.section()
+                .id("section-2")
+                .sectionBreak(SectionBreak.NEXT_PAGE)
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .defaultHeader(new HeaderBuilder()
+                                .add(paragraph("Sec2 Header"))
+                                .build())
+                        .build())
+                .apply();
+
+        // 2. Сохраняем и перезагружаем
+        File file = tempDir.resolve("partial-inherit.docx").toFile();
+        context.getWordPackage().save(file);
+
+        Path targetDir = Path.of("target", "test-docs");
+        Files.createDirectories(targetDir);
+        Files.copy(
+                file.toPath(),
+                targetDir.resolve("partial-inherit.docx"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+        Body body = mainPart.getJaxbElement().getBody();
+
+        // 3. Находим SectPr обеих секций
+        SectPr section1SectPr = findSectionBreakSectPr(body);
+        assertNotNull(section1SectPr, "Section 1 SectPr should be found");
+        SectPr section2SectPr = body.getSectPr();
+        assertNotNull(section2SectPr, "Section 2 SectPr should be in body");
+
+        // 4. Секция 2: собственный DEFAULT header
+        HeaderReference sec2HeaderRef = findReference(
+                section2SectPr, HdrFtrRef.DEFAULT, HeaderReference.class);
+        assertNotNull(sec2HeaderRef,
+                "Section 2 should have its own DEFAULT HeaderReference");
+
+        // Проверяем, что header ведёт на собственную часть с правильным текстом
+        Part sec2HeaderPart = resolveReference(mainPart, sec2HeaderRef.getId());
+        assertInstanceOf(HeaderPart.class, sec2HeaderPart);
+        Hdr sec2Hdr = ((HeaderPart) sec2HeaderPart).getJaxbElement();
+        assertEquals("Sec2 Header", extractPartText(sec2Hdr.getContent()),
+                "Section 2 header should contain its own text");
+
+        // 5. Секция 2: footer НЕ задан — наследуется от секции 1
+        //    В OOXML наследование реализуется отсутствием ссылки:
+        //    если в SectPr нет footerReference типа DEFAULT,
+        //    Word использует footer предыдущей секции.
+        FooterReference sec2FooterRef = findReference(
+                section2SectPr, HdrFtrRef.DEFAULT, FooterReference.class);
+        assertNull(sec2FooterRef,
+                "Section 2 should NOT have its own DEFAULT FooterReference "
+                        + "(inherits from section 1 via absence of reference)");
+
+        // 6. Секция 1: footer сохранён
+        FooterReference sec1FooterRef = findReference(
+                section1SectPr, HdrFtrRef.DEFAULT, FooterReference.class);
+        assertNotNull(sec1FooterRef,
+                "Section 1 should have DEFAULT FooterReference");
+        Part sec1FooterPart = resolveReference(mainPart, sec1FooterRef.getId());
+        assertInstanceOf(FooterPart.class, sec1FooterPart);
+        Ftr sec1Ftr = ((FooterPart) sec1FooterPart).getJaxbElement();
+        assertEquals("Sec1 Footer", extractPartText(sec1Ftr.getContent()),
+                "Section 1 footer should be preserved");
+    }
+
     // ---------------------------------------------------------------------
     // Helpers: построение содержимого
     // ---------------------------------------------------------------------
