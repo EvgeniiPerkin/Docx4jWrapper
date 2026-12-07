@@ -180,4 +180,42 @@ public class TableSettingsTest {
 
         assertNull(settings.getBorderSize());
     }
+
+    @Test
+    @DisplayName("Сохраняет цвет границ таблицы")
+    void shouldStoreBorderColor() {
+        BorderColor borderColor = new BorderColor(
+                "FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF");
+
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true,
+                null,
+                null,
+                null,
+                null,
+                borderColor
+        );
+
+        assertEquals(borderColor, settings.getBorderColor());
+        assertEquals("FF0000", settings.getBorderColor().getTop());
+        assertEquals("00FF00", settings.getBorderColor().getBottom());
+        assertEquals("0000FF", settings.getBorderColor().getLeft());
+        assertEquals("FFFF00", settings.getBorderColor().getRight());
+        assertEquals("FF00FF", settings.getBorderColor().getInsideH());
+        assertEquals("00FFFF", settings.getBorderColor().getInsideV());
+    }
+
+    @Test
+    @DisplayName("Старый конструктор возвращает null для цвета границ")
+    void oldConstructor_returnsNullBorderColor() {
+        TableSettings settings = new TableSettings(
+                100.0,
+                TableAlignment.CENTER,
+                true
+        );
+
+        assertNull(settings.getBorderColor());
+    }
 }
