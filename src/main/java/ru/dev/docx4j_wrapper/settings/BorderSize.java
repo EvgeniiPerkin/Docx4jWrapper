@@ -1,6 +1,6 @@
 package ru.dev.docx4j_wrapper.settings;
 
-public class BorderSize {
+public final class BorderSize {
 
     private final Double top;
     private final Double bottom;
