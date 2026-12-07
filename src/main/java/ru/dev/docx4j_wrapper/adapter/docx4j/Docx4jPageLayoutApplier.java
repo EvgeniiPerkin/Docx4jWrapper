@@ -12,8 +12,12 @@ import ru.dev.docx4j_wrapper.settings.enums.VerticalAlignment;
 import java.math.BigInteger;
 import java.util.Objects;
 
+import org.docx4j.openpackaging.exceptions.InvalidFormatException;
+import org.docx4j.openpackaging.parts.WordprocessingML.DocumentSettingsPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.CTSettings;
 import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTVerticalJc;
 import org.docx4j.wml.STVerticalJc;
@@ -71,6 +75,10 @@ public class Docx4jPageLayoutApplier implements PageLayoutApplier {
             if (headerFooter.isDifferentFirstPage()) {
                 sectPr.setTitlePg(new BooleanDefaultTrue());
             }
+
+            if (headerFooter.isDifferentOddAndEvenPages()) {
+                applyEvenAndOddHeaders(context.getMainDocumentPart());
+            }
         }
 
         VerticalAlignment verticalAlignment = settings.getVerticalAlignment();
@@ -88,6 +96,18 @@ public class Docx4jPageLayoutApplier implements PageLayoutApplier {
             case BOTH -> STVerticalJc.BOTH;
             case BOTTOM -> STVerticalJc.BOTTOM;
         };
+    }
+
+    private void applyEvenAndOddHeaders(MainDocumentPart mainDocumentPart) {
+        DocumentSettingsPart settingsPart;
+        try {
+            settingsPart = mainDocumentPart.getDocumentSettingsPart(true);
+        } catch (InvalidFormatException e) {
+            throw new IllegalStateException(
+                "Failed to get or create SettingsPart", e);
+        }
+        CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+        settings.setEvenAndOddHeaders(new BooleanDefaultTrue());
     }
 
     private PgMar getOrCreatePgMar(SectPr sectPr, ObjectFactory factory) {
