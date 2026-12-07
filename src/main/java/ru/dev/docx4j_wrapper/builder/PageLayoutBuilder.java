@@ -3,6 +3,7 @@ package ru.dev.docx4j_wrapper.builder;
 import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.settings.GutterSettings;
+import ru.dev.docx4j_wrapper.settings.HeaderFooterSettings;
 import ru.dev.docx4j_wrapper.settings.MarginSettings;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
@@ -21,11 +22,17 @@ import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 */
 public final class PageLayoutBuilder {
 
+    private static final double DEFAULT_MARGIN = 1.27;
+
     private PageSizeSettings pageSize;
     private Orientation orientation;
     private MarginSettings margins;
     private Double gutterSize;
     private GutterPosition gutterPosition;
+    private Double headerMargin;
+    private Double footerMargin;
+    private Boolean differentFirstPage;
+    private Boolean differentOddAndEvenPages;
 
     private PageLayoutBuilder() {
     }
@@ -141,6 +148,58 @@ public final class PageLayoutBuilder {
     }
 
     /**
+     * Задаёт отступ колонтитула от верхнего края страницы. Значение в см.
+     *
+     * <p>Если задан только один параметр колонтитулов, остальные
+     * получают значения по умолчанию: отступы — 1.27 см, флаги —
+     * {@code false}.</p>
+     */
+    public PageLayoutBuilder headerMargin(double value) {
+        if (value <= 0) {
+            throw new IllegalArgumentException(
+                "header margin must be greater than zero");
+        }
+
+        this.headerMargin = value;
+        return this;
+    }
+
+    /**
+     * Задаёт отступ колонтитула от нижнего края страницы. Значение в см.
+     *
+     * <p>Если задан только один параметр колонтитулов, остальные
+     * получают значения по умолчанию: отступы — 1.27 см, флаги —
+     * {@code false}.</p>
+     */
+    public PageLayoutBuilder footerMargin(double value) {
+        if (value <= 0) {
+            throw new IllegalArgumentException(
+                "footer margin must be greater than zero");
+        }
+
+        this.footerMargin = value;
+        return this;
+    }
+
+    /**
+     * Указывает, что первая страница имеет отдельные
+     * колонтитулы.
+     */
+    public PageLayoutBuilder differentFirstPage(boolean value) {
+        this.differentFirstPage = value;
+        return this;
+    }
+
+    /**
+     * Указывает, что чётные и нечётные страницы имеют
+     * разные колонтитулы.
+     */
+    public PageLayoutBuilder differentOddAndEvenPages(boolean value) {
+        this.differentOddAndEvenPages = value;
+        return this;
+    }
+
+    /**
      * Создаёт модель настроек страницы.
      *
      * <p>Формат страницы в модели берётся из заданного размера —
@@ -171,13 +230,25 @@ public final class PageLayoutBuilder {
             gutter = new GutterSettings(gutterSize, position);
         }
 
+        HeaderFooterSettings headerFooter = null;
+        if (headerMargin != null || footerMargin != null
+                || differentFirstPage != null
+                || differentOddAndEvenPages != null) {
+            headerFooter = new HeaderFooterSettings(
+                headerMargin != null ? headerMargin : DEFAULT_MARGIN,
+                footerMargin != null ? footerMargin : DEFAULT_MARGIN,
+                differentFirstPage != null ? differentFirstPage : false,
+                differentOddAndEvenPages != null
+                    ? differentOddAndEvenPages : false);
+        }
+
         return new PageSettings(
             pageSize.getFormat(),
             orientation,
             pageSize,
             margins,
             gutter,
-            null,
+            headerFooter,
             null,
             null);
     }
