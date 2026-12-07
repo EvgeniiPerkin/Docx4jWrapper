@@ -17,6 +17,7 @@ import ru.dev.docx4j_wrapper.settings.enums.BorderStyle;
 import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+import ru.dev.docx4j_wrapper.settings.enums.VerticalAlignment;
 
 @DisplayName("PageLayoutBuilder")
 class PageLayoutBuilderTest {
@@ -574,7 +575,51 @@ class PageLayoutBuilderTest {
     }
 
     // =====================================================================
-    // 8. build() — обязательные параметры
+    // 8. verticalAlignment()
+    // =====================================================================
+
+    @Nested
+    @DisplayName("verticalAlignment()")
+    class VerticalAlignmentSetting {
+
+        @Test
+        @DisplayName("verticalAlignment задаёт значение в модели")
+        void shouldSetVerticalAlignment() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .verticalAlignment(VerticalAlignment.TOP)
+                    .build();
+
+            assertEquals(VerticalAlignment.TOP, settings.getVerticalAlignment());
+        }
+
+        @Test
+        @DisplayName("verticalAlignment(null) → NullPointerException")
+        void shouldThrowWhenVerticalAlignmentIsNull() {
+            assertThrows(NullPointerException.class,
+                    () -> PageLayoutBuilder.create().verticalAlignment(null),
+                    "verticalAlignment(null) should throw NullPointerException");
+        }
+
+        @Test
+        @DisplayName("повторный вызов заменяет предыдущее значение")
+        void shouldReplaceValueOnRepeatedCall() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .verticalAlignment(VerticalAlignment.TOP)
+                    .verticalAlignment(VerticalAlignment.BOTTOM)
+                    .build();
+
+            assertEquals(VerticalAlignment.BOTTOM, settings.getVerticalAlignment());
+        }
+    }
+
+    // =====================================================================
+    // 9. build() — обязательные параметры
     // =====================================================================
 
     @Nested
@@ -616,7 +661,7 @@ class PageLayoutBuilderTest {
     }
 
     // =====================================================================
-    // 9. Незаданные настройки
+    // 10. Незаданные настройки
     // =====================================================================
 
     @Nested
