@@ -8,6 +8,7 @@ import java.math.BigInteger;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.SectPr;
 import org.docx4j.wml.SectPr.PgMar;
@@ -124,6 +125,18 @@ class Docx4jPageLayoutApplierTest {
             pgMar.setGutter(gutter);
         }
         return pgMar;
+    }
+
+    /**
+     * Гарантирует наличие body.SectPr и устанавливает в нём
+     * существующий w:titlePg (имитация загруженного документа).
+     */
+    private void ensureTitlePg(DocumentContext context) {
+        Body body = getBody(context);
+        if (body.getSectPr() == null) {
+            body.setSectPr(Context.getWmlObjectFactory().createSectPr());
+        }
+        body.getSectPr().setTitlePg(new BooleanDefaultTrue());
     }
 
     // =====================================================================
@@ -430,6 +443,70 @@ class Docx4jPageLayoutApplierTest {
             assertNull(
                     getBodySectPr(context).getVAlign(),
                     "vAlign should be null when not set");
+        }
+    }
+
+    // =====================================================================
+    // 5. Различная первая страница (w:titlePg)
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Различная первая страница (w:titlePg)")
+    class TitlePg {
+
+        @Test
+        @DisplayName("differentFirstPage = true → w:titlePg установлен")
+        void shouldSetTitlePgWhenDifferentFirstPageTrue() {
+            DocumentContext context = createContext();
+
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.0, 1.0, true, false);
+            applier.apply(pageSettings(null, headerFooter), context);
+
+            assertNotNull(
+                    getBodySectPr(context).getTitlePg(),
+                    "titlePg should be set when differentFirstPage is true");
+        }
+
+        @Test
+        @DisplayName("differentFirstPage = false → w:titlePg не создаётся")
+        void shouldNotSetTitlePgWhenDifferentFirstPageFalse() {
+            DocumentContext context = createContext();
+
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.0, 1.0, false, false);
+            applier.apply(pageSettings(null, headerFooter), context);
+
+            assertNull(
+                    getBodySectPr(context).getTitlePg(),
+                    "titlePg should be null when differentFirstPage is false");
+        }
+
+        @Test
+        @DisplayName("headerFooter == null → w:titlePg не создаётся")
+        void shouldNotSetTitlePgWhenHeaderFooterAbsent() {
+            DocumentContext context = createContext();
+
+            applier.apply(pageSettings(null, null), context);
+
+            assertNull(
+                    getBodySectPr(context).getTitlePg(),
+                    "titlePg should be null when headerFooter is absent");
+        }
+
+        @Test
+        @DisplayName("существующий w:titlePg сохраняется при differentFirstPage = false")
+        void shouldPreserveExistingTitlePgWhenFlagFalse() {
+            DocumentContext context = createContext();
+            ensureTitlePg(context);
+
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.0, 1.0, false, false);
+            applier.apply(pageSettings(null, headerFooter), context);
+
+            assertNotNull(
+                    getBodySectPr(context).getTitlePg(),
+                    "existing titlePg should be preserved when flag is false");
         }
     }
 }
