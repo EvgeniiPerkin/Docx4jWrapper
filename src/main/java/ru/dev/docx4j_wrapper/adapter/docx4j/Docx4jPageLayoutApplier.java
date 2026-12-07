@@ -62,6 +62,10 @@ public class Docx4jPageLayoutApplier implements PageLayoutApplier {
         pgMar.setLeft(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getLeft())));
         pgMar.setRight(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getRight())));
 
+        if (margins.isMirrorMargins()) {
+            applyMirrorMargins(context.getMainDocumentPart());
+        }
+
         GutterSettings gutter = settings.getGutter();
         if (gutter != null) {
             pgMar.setGutter(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(gutter.getSize())));
@@ -108,6 +112,18 @@ public class Docx4jPageLayoutApplier implements PageLayoutApplier {
         }
         CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
         settings.setEvenAndOddHeaders(new BooleanDefaultTrue());
+    }
+
+    private void applyMirrorMargins(MainDocumentPart mainDocumentPart) {
+        DocumentSettingsPart settingsPart;
+        try {
+            settingsPart = mainDocumentPart.getDocumentSettingsPart(true);
+        } catch (InvalidFormatException e) {
+            throw new IllegalStateException(
+                "Failed to get or create SettingsPart", e);
+        }
+        CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+        settings.setMirrorMargins(new BooleanDefaultTrue());
     }
 
     private PgMar getOrCreatePgMar(SectPr sectPr, ObjectFactory factory) {
