@@ -3,6 +3,7 @@ package ru.dev.docx4j_wrapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.File;
 import java.net.URI;
@@ -198,6 +199,101 @@ class HeaderFooterRoundTripTest {
         assertSpecialReferencePreserved(
                 mainPart, sectPr, HdrFtrRef.EVEN, FooterReference.class,
                 "Even Footer");
+
+        // 9. Проверяем titlePg (FIRST-варианты заданы)
+        assertNotNull(sectPr.getTitlePg(),
+                "titlePg should be preserved after save/reload");
+    }
+
+    @Test
+    @DisplayName("titlePg сохраняется после save/reload при FIRST-вариантах")
+    void shouldPreserveTitlePgAfterReload(@TempDir Path tempDir)
+            throws Exception {
+
+        // 1. Создаём документ с FIRST-колонтитулами
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        builder.section()
+                .id("section-1")
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .firstPageHeader(new HeaderBuilder()
+                                .add(paragraph("First Page Header"))
+                                .build())
+                        .firstPageFooter(new FooterBuilder()
+                                .add(paragraph("First Page Footer"))
+                                .build())
+                        .defaultHeader(new HeaderBuilder()
+                                .add(paragraph("Default Header"))
+                                .build())
+                        .build())
+                .apply();
+
+        // 2. Сохраняем DOCX
+        File file = tempDir.resolve("title-pg.docx").toFile();
+        context.getWordPackage().save(file);
+
+        // Копия в target/test-docs для визуального просмотра
+        Path targetDir = Path.of("target", "test-docs");
+        Files.createDirectories(targetDir);
+        Files.copy(
+                file.toPath(),
+                targetDir.resolve("title-pg.docx"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        // 3. Загружаем DOCX заново
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+        SectPr sectPr = mainPart.getJaxbElement().getBody().getSectPr();
+
+        // 4. Проверяем titlePg
+        assertNotNull(sectPr.getTitlePg(),
+                "titlePg should be present in reloaded document");
+
+        // 5. Проверяем, что FIRST-ссылки тоже на месте
+        assertSpecialReferencePreserved(
+                mainPart, sectPr, HdrFtrRef.FIRST, HeaderReference.class,
+                "First Page Header");
+        assertSpecialReferencePreserved(
+                mainPart, sectPr, HdrFtrRef.FIRST, FooterReference.class,
+                "First Page Footer");
+    }
+
+    @Test
+    @DisplayName("titlePg отсутствует, если FIRST-варианты не заданы")
+    void shouldNotHaveTitlePgWhenNoFirstVariants(@TempDir Path tempDir)
+            throws Exception {
+
+        // 1. Создаём документ без FIRST-колонтитулов
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        builder.section()
+                .id("section-1")
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .defaultHeader(new HeaderBuilder()
+                                .add(paragraph("Default Header"))
+                                .build())
+                        .defaultFooter(new FooterBuilder()
+                                .add(paragraph("Default Footer"))
+                                .build())
+                        .build())
+                .apply();
+
+        // 2. Сохраняем DOCX
+        File file = tempDir.resolve("no-title-pg.docx").toFile();
+        context.getWordPackage().save(file);
+
+        // 3. Загружаем DOCX заново
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+        SectPr sectPr = mainPart.getJaxbElement().getBody().getSectPr();
+
+        // 4. Проверяем, что titlePg отсутствует
+        assertNull(sectPr.getTitlePg(),
+                "titlePg should not be present when no FIRST variants are set");
     }
 
     // ---------------------------------------------------------------------
