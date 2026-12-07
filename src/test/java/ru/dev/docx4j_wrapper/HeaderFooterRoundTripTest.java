@@ -534,6 +534,83 @@ class HeaderFooterRoundTripTest {
                 "Section 2 Footer table text should be preserved");
     }
 
+    @Test
+    @DisplayName("Вторая секция без headerFooter наследует колонтитулы первой секции")
+    void shouldInheritHeadersAndFootersFromPreviousSectionWhenNotSet(
+            @TempDir Path tempDir) throws Exception {
+
+        // 1. Создаём документ: секция 1 с DEFAULT header/footer,
+        //    секция 2 без headerFooter()
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        builder.section()
+                .id("section-1")
+                .sectionBreak(SectionBreak.NEXT_PAGE)
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .defaultHeader(new HeaderBuilder()
+                                .add(paragraph("Section 1 Header"))
+                                .build())
+                        .defaultFooter(new FooterBuilder()
+                                .add(paragraph("Section 1 Footer"))
+                                .build())
+                        .build())
+                .apply();
+
+        // Секция 2: без headerFooter()
+        builder.section()
+                .id("section-2")
+                .sectionBreak(SectionBreak.NEXT_PAGE)
+                .pageSettings(pageSettings())
+                .apply();
+
+        // 2. Сохраняем и перезагружаем
+        File file = tempDir.resolve("inherit-headers.docx").toFile();
+        context.getWordPackage().save(file);
+
+        Path targetDir = Path.of("target", "test-docs");
+        Files.createDirectories(targetDir);
+        Files.copy(
+                file.toPath(),
+                targetDir.resolve("inherit-headers.docx"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+        Body body = mainPart.getJaxbElement().getBody();
+
+        // 3. Находим SectPr обеих секций
+        SectPr section1SectPr = findSectionBreakSectPr(body);
+        assertNotNull(section1SectPr,
+                "Section 1 SectPr should be found");
+        SectPr section2SectPr = body.getSectPr();
+        assertNotNull(section2SectPr,
+                "Section 2 SectPr should be in body.getSectPr()");
+
+        // 4. Секция 1 имеет DEFAULT ссылки
+        HeaderReference sec1HeaderRef = findReference(
+                section1SectPr, HdrFtrRef.DEFAULT, HeaderReference.class);
+        assertNotNull(sec1HeaderRef,
+                "Section 1 should have DEFAULT HeaderReference");
+        FooterReference sec1FooterRef = findReference(
+                section1SectPr, HdrFtrRef.DEFAULT, FooterReference.class);
+        assertNotNull(sec1FooterRef,
+                "Section 1 should have DEFAULT FooterReference");
+
+        // 5. Секция 2 НЕ имеет DEFAULT ссылок — наследует от секции 1
+        HeaderReference sec2HeaderRef = findReference(
+                section2SectPr, HdrFtrRef.DEFAULT, HeaderReference.class);
+        assertNull(sec2HeaderRef,
+                "Section 2 should NOT have its own DEFAULT HeaderReference "
+                        + "(inherits from section 1)");
+        FooterReference sec2FooterRef = findReference(
+                section2SectPr, HdrFtrRef.DEFAULT, FooterReference.class);
+        assertNull(sec2FooterRef,
+                "Section 2 should NOT have its own DEFAULT FooterReference "
+                        + "(inherits from section 1)");
+    }
+
     // ---------------------------------------------------------------------
     // Helpers: построение содержимого
     // ---------------------------------------------------------------------
