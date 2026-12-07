@@ -14,6 +14,7 @@ import java.util.Objects;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTVerticalJc;
 import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.ObjectFactory;
@@ -66,6 +67,10 @@ public class Docx4jPageLayoutApplier implements PageLayoutApplier {
         if (headerFooter != null) {
             pgMar.setHeader(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(headerFooter.getHeaderMargin())));
             pgMar.setFooter(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(headerFooter.getFooterMargin())));
+
+            if (headerFooter.isDifferentFirstPage()) {
+                sectPr.setTitlePg(new BooleanDefaultTrue());
+            }
         }
 
         VerticalAlignment verticalAlignment = settings.getVerticalAlignment();
