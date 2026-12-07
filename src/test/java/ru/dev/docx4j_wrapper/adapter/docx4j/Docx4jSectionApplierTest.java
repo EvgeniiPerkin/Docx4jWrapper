@@ -1,6 +1,7 @@
 package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -8,10 +9,23 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
+import java.net.URI;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.docx4j.jaxb.Context;
+import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.relationships.Relationship;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.CTRel;
+import org.docx4j.wml.FooterReference;
+import org.docx4j.wml.HdrFtrRef;
+import org.docx4j.wml.HeaderReference;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
@@ -23,6 +37,14 @@ import org.docx4j.wml.Tr;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import ru.dev.docx4j_wrapper.builder.FooterBuilder;
+import ru.dev.docx4j_wrapper.builder.HeaderBuilder;
+import ru.dev.docx4j_wrapper.builder.HeaderFooterBuilder;
+import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
+import ru.dev.docx4j_wrapper.content.FooterContent;
+import ru.dev.docx4j_wrapper.content.HeaderContent;
+import ru.dev.docx4j_wrapper.content.HeaderFooterContent;
+import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.BorderSettings;
@@ -514,6 +536,259 @@ class Docx4jSectionApplierTest {
         assertNotNull(row.getContent(), "Row content should not be null");
         assertEquals(1, row.getContent().size(),
                 "Row should have 1 cell");
+    }
+
+    // ---------------------------------------------------------------------
+    // 9. Колонтитулы — через Docx4jSectionApplier
+    // ---------------------------------------------------------------------
+
+    private ParagraphContent paragraph(String text) {
+        return new ParagraphBuilder().text(text).build();
+    }
+
+    private HeaderContent header(String text) {
+        return new HeaderBuilder().add(paragraph(text)).build();
+    }
+
+    private FooterContent footer(String text) {
+        return new FooterBuilder().add(paragraph(text)).build();
+    }
+
+    private SectionSettings sectionWithHeaderFooter(
+            String id,
+            SectionBreak sectionBreak,
+            int order,
+            PageSettings pageSettings,
+            HeaderFooterContent headerFooterContent) {
+
+        return new SectionSettings(
+                id, "section-" + id, sectionBreak, order,
+                pageSettings, headerFooterContent);
+    }
+
+    private CTRel findReference(SectPr sectPr, HdrFtrRef type) {
+        return sectPr.getEGHdrFtrReferences().stream()
+                .filter(r -> referenceType(r) == type)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private HdrFtrRef referenceType(CTRel rel) {
+        if (rel instanceof HeaderReference hr) return hr.getType();
+        if (rel instanceof FooterReference fr) return fr.getType();
+        return null;
+    }
+
+    /**
+     * Разрешает ссылку колонтитула в часть пакета через relationship:
+     * refId → Relationship → target → Part.
+     *
+     * <p>Цель relationship может быть относительной (например,
+     * {@code header1.xml}), поэтому она разрешается относительно
+     * имени основной части ({@code /word/document.xml}).</p>
+     */
+    private Part resolveReference(MainDocumentPart mainDocumentPart, String refId) {
+        Relationship rel = mainDocumentPart.getRelationshipsPart()
+                .getRelationshipByID(refId);
+        assertNotNull(rel, "Relationship should exist for id: " + refId);
+
+        try {
+            URI base = mainDocumentPart.getPartName().getURI();
+            URI target = base.resolve(rel.getTarget());
+            PartName partName = new PartName(target, true);
+            return mainDocumentPart.getPackage().getParts().get(partName);
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                    "Failed to resolve part: " + rel.getTarget(), e);
+        }
+    }
+
+    private Set<String> partNames(MainDocumentPart mainDocumentPart, String prefix) {
+        return mainDocumentPart.getPackage()
+                .getParts().getParts().keySet().stream()
+                .filter(p -> p.getName().startsWith(prefix))
+                .map(PartName::getName)
+                .collect(Collectors.toSet());
+    }
+
+    @Test
+    void applyFirstSection_withHeaderFooter_createsPartsAndReferences() {
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        HeaderFooterContent headerFooter = new HeaderFooterBuilder()
+                .firstPageHeader(header("fh"))
+                .firstPageFooter(footer("ff"))
+                .defaultHeader(header("dh"))
+                .defaultFooter(footer("df"))
+                .evenHeader(header("eh"))
+                .evenFooter(footer("ef"))
+                .build();
+
+        PageSettings settings = pageSettings(Orientation.PORTRAIT, 21.0, 29.7, null);
+        applier.applyFirstSection(
+                sectionWithHeaderFooter("1", null, 1, settings, headerFooter),
+                context);
+
+        SectPr sectPr = getBodySectPr(context);
+
+        // Шесть ссылок: по одной на каждый тип
+        assertEquals(6, sectPr.getEGHdrFtrReferences().size(),
+                "SectPr should contain 6 references");
+        for (HdrFtrRef type : HdrFtrRef.values()) {
+            assertNotNull(findReference(sectPr, type),
+                    "Reference of type " + type + " should be present");
+        }
+
+        // В пакете 3 части колонтитулов и 3 части подвалов
+        assertEquals(3, partNames(mainDocumentPart, "/word/header").size(),
+                "Should have 3 header parts");
+        assertEquals(3, partNames(mainDocumentPart, "/word/footer").size(),
+                "Should have 3 footer parts");
+
+        // Каждая ссылка разрешается в часть правильного типа через relationship
+        for (CTRel ref : sectPr.getEGHdrFtrReferences()) {
+            String refId = ref.getId();
+            assertNotNull(refId, "Reference should have an id");
+
+            Part part = resolveReference(mainDocumentPart, refId);
+            assertNotNull(part,
+                    "Reference " + refId + " should resolve to a part");
+
+            if (ref instanceof HeaderReference) {
+                assertInstanceOf(HeaderPart.class, part,
+                        "HeaderReference should resolve to HeaderPart");
+            } else if (ref instanceof FooterReference) {
+                assertInstanceOf(FooterPart.class, part,
+                        "FooterReference should resolve to FooterPart");
+            }
+        }
+    }
+
+    @Test
+    void addSection_secondSectionHasOwnHeaderFooter() {
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        // Первая секция — свои колонтитулы
+        HeaderFooterContent firstHeaderFooter = new HeaderFooterBuilder()
+                .defaultHeader(header("header-1"))
+                .defaultFooter(footer("footer-1"))
+                .build();
+        PageSettings first = pageSettings(Orientation.PORTRAIT, 21.0, 29.7, null);
+        applier.applyFirstSection(
+                sectionWithHeaderFooter("1", null, 1, first, firstHeaderFooter),
+                context);
+
+        // Целевые части первой секции до добавления второй
+        Set<String> firstTargets = headerFooterTargets(
+                mainDocumentPart, getBodySectPr(context));
+        assertEquals(2, firstTargets.size(),
+                "First section should have 2 header/footer targets");
+
+        // Вторая секция — другие колонтитулы
+        HeaderFooterContent secondHeaderFooter = new HeaderFooterBuilder()
+                .defaultHeader(header("header-2"))
+                .defaultFooter(footer("footer-2"))
+                .build();
+        PageSettings second = pageSettings(Orientation.PORTRAIT, 21.0, 29.7, null);
+        applier.addSection(
+                sectionWithHeaderFooter(
+                        "2", SectionBreak.NEXT_PAGE, 2, second, secondHeaderFooter),
+                context);
+
+        // В пакете 2 части колонтитулов и 2 части подвалов
+        assertEquals(2, partNames(mainDocumentPart, "/word/header").size(),
+                "Should have 2 header parts");
+        assertEquals(2, partNames(mainDocumentPart, "/word/footer").size(),
+                "Should have 2 footer parts");
+
+        // Первая секция (в PPr) сохранила свои ссылки
+        SectPr firstSectPr = getPreviousSectionSectPr(context);
+        assertNotNull(findReference(firstSectPr, HdrFtrRef.DEFAULT),
+                "First section should retain its DEFAULT references");
+
+        // Вторая секция (body.SectPr) имеет собственные ссылки
+        SectPr secondSectPr = getBodySectPr(context);
+        assertNotNull(findReference(secondSectPr, HdrFtrRef.DEFAULT),
+                "Second section should have its own DEFAULT references");
+
+        // Ссылки второй секции разрешаются в другие части
+        Set<String> secondTargets = headerFooterTargets(
+                mainDocumentPart, secondSectPr);
+        assertEquals(2, secondTargets.size(),
+                "Second section should have 2 header/footer targets");
+        assertTrue(secondTargets.stream().noneMatch(firstTargets::contains),
+                "Second section references should resolve to different parts");
+
+        // Колонтитулы первой секции остались на месте:
+        // её ссылки по-прежнему разрешаются в те же части
+        Set<String> firstTargetsAfter = headerFooterTargets(
+                mainDocumentPart, firstSectPr);
+        assertEquals(firstTargets, firstTargetsAfter,
+                "First section references should still resolve to the same parts");
+    }
+
+    /**
+     * Возвращает множество целевых имён частей, на которые указывают
+     * ссылки колонтитулов/подвалов в SectPr (через relationships).
+     */
+    private Set<String> headerFooterTargets(
+            MainDocumentPart mainDocumentPart, SectPr sectPr) {
+
+        return sectPr.getEGHdrFtrReferences().stream()
+                .map(ref -> {
+                    Part part = resolveReference(mainDocumentPart, ref.getId());
+                    assertNotNull(part,
+                            "Reference " + ref.getId()
+                                    + " should resolve to a part");
+                    return part.getPartName().getName();
+                })
+                .collect(Collectors.toSet());
+    }
+
+    @Test
+    void applyFirstSection_withoutHeaderFooter_noPartsNoReferences() {
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        PageSettings settings = pageSettings(Orientation.PORTRAIT, 21.0, 29.7, null);
+        applier.applyFirstSection(
+                sectionSettings("1", null, 1, settings), context);
+
+        SectPr sectPr = getBodySectPr(context);
+        assertTrue(sectPr.getEGHdrFtrReferences().isEmpty(),
+                "SectPr should have no header/footer references");
+        assertTrue(partNames(mainDocumentPart, "/word/header").isEmpty(),
+                "Should have no header parts");
+        assertTrue(partNames(mainDocumentPart, "/word/footer").isEmpty(),
+                "Should have no footer parts");
+    }
+
+    @Test
+    void addSection_withoutHeaderFooter_noPartsNoReferences() {
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        PageSettings first = pageSettings(Orientation.PORTRAIT, 21.0, 29.7, null);
+        applier.applyFirstSection(
+                sectionSettings("1", null, 1, first), context);
+
+        PageSettings second = pageSettings(Orientation.PORTRAIT, 21.0, 29.7, null);
+        applier.addSection(
+                sectionSettings("2", SectionBreak.NEXT_PAGE, 2, second), context);
+
+        // Ни в одной секции нет ссылок, в пакете нет частей
+        assertTrue(getPreviousSectionSectPr(context)
+                        .getEGHdrFtrReferences().isEmpty(),
+                "First section should have no header/footer references");
+        assertTrue(getBodySectPr(context)
+                        .getEGHdrFtrReferences().isEmpty(),
+                "Second section should have no header/footer references");
+        assertTrue(partNames(mainDocumentPart, "/word/header").isEmpty(),
+                "Should have no header parts");
+        assertTrue(partNames(mainDocumentPart, "/word/footer").isEmpty(),
+                "Should have no footer parts");
     }
 
     // ---------------------------------------------------------------------
