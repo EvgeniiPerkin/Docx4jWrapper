@@ -136,6 +136,70 @@ class HeaderFooterRoundTripTest {
                 "Footer table should preserve cell texts");
     }
 
+    @Test
+    @DisplayName("FIRST и EVEN Header/Footer сохраняются после save/reload")
+    void shouldPreserveFirstAndEvenHeadersAndFootersAfterReload(@TempDir Path tempDir)
+            throws Exception {
+
+        // 1. Создаём документ через публичный API
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        // 2. Добавляем все четыре специальных варианта колонтитулов
+        builder.section()
+                .id("section-1")
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .firstPageHeader(new HeaderBuilder()
+                                .add(paragraph("First Header"))
+                                .build())
+                        .firstPageFooter(new FooterBuilder()
+                                .add(paragraph("First Footer"))
+                                .build())
+                        .evenHeader(new HeaderBuilder()
+                                .add(paragraph("Even Header"))
+                                .build())
+                        .evenFooter(new FooterBuilder()
+                                .add(paragraph("Even Footer"))
+                                .build())
+                        .build())
+                .apply();
+
+        // 3. Сохраняем DOCX
+        File file = tempDir.resolve("first-even-header-footer.docx").toFile();
+        context.getWordPackage().save(file);
+
+        // Копия в target/test-docs для визуального просмотра
+        Path targetDir = Path.of("target", "test-docs");
+        Files.createDirectories(targetDir);
+        Files.copy(
+                file.toPath(),
+                targetDir.resolve("first-even-header-footer.docx"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        // 4. Загружаем DOCX заново
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+        SectPr sectPr = mainPart.getJaxbElement().getBody().getSectPr();
+
+        // 5. Проверяем FIRST Header
+        assertSpecialReferencePreserved(
+                mainPart, sectPr, HdrFtrRef.FIRST, HeaderReference.class,
+                "First Header");
+        // 6. Проверяем FIRST Footer
+        assertSpecialReferencePreserved(
+                mainPart, sectPr, HdrFtrRef.FIRST, FooterReference.class,
+                "First Footer");
+        // 7. Проверяем EVEN Header
+        assertSpecialReferencePreserved(
+                mainPart, sectPr, HdrFtrRef.EVEN, HeaderReference.class,
+                "Even Header");
+        // 8. Проверяем EVEN Footer
+        assertSpecialReferencePreserved(
+                mainPart, sectPr, HdrFtrRef.EVEN, FooterReference.class,
+                "Even Footer");
+    }
+
     // ---------------------------------------------------------------------
     // Helpers: построение содержимого
     // ---------------------------------------------------------------------
@@ -206,6 +270,61 @@ class HeaderFooterRoundTripTest {
         if (rel instanceof HeaderReference hr) return hr.getType();
         if (rel instanceof FooterReference fr) return fr.getType();
         return null;
+    }
+
+    /**
+     * Проверяет, что ссылка заданного типа и класса существует в {@code SectPr},
+     * разрешается в часть пакета и содержит ожидаемый текст.
+     */
+    private <T extends CTRel> void assertSpecialReferencePreserved(
+            MainDocumentPart mainPart,
+            SectPr sectPr,
+            HdrFtrRef type,
+            Class<T> refClass,
+            String expectedText) {
+
+        T ref = findReference(sectPr, type, refClass);
+        assertNotNull(ref, "SectPr should contain a " + type + " "
+                + refClass.getSimpleName());
+
+        Part part = resolveReference(mainPart, ref.getId());
+        if (ref instanceof HeaderReference) {
+            assertInstanceOf(HeaderPart.class, part,
+                    type + " HeaderReference should resolve to HeaderPart");
+            Hdr hdr = ((HeaderPart) part).getJaxbElement();
+            assertEquals(expectedText, extractPartText(hdr.getContent()),
+                    type + " HeaderPart should preserve text");
+        } else {
+            assertInstanceOf(FooterPart.class, part,
+                    type + " FooterReference should resolve to FooterPart");
+            Ftr ftr = ((FooterPart) part).getJaxbElement();
+            assertEquals(expectedText, extractPartText(ftr.getContent()),
+                    type + " FooterPart should preserve text");
+        }
+    }
+
+    /**
+     * Извлекает весь текст абзацев из содержимого части колонтитула.
+     */
+    private String extractPartText(List<Object> content) {
+        StringBuilder sb = new StringBuilder();
+        for (Object element : content) {
+            Object unwrapped = XmlUtils.unwrap(element);
+            if (unwrapped instanceof P paragraph) {
+                for (Object pChild : paragraph.getContent()) {
+                    Object r = XmlUtils.unwrap(pChild);
+                    if (r instanceof R run) {
+                        for (Object rChild : run.getContent()) {
+                            Text t = extractText(rChild);
+                            if (t != null) {
+                                sb.append(t.getValue());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return sb.toString();
     }
 
     /**
