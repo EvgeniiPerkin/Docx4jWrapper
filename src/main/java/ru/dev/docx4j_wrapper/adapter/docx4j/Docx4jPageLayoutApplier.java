@@ -7,12 +7,15 @@ import ru.dev.docx4j_wrapper.settings.MarginSettings;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
+import ru.dev.docx4j_wrapper.settings.enums.VerticalAlignment;
 
 import java.math.BigInteger;
 import java.util.Objects;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.CTVerticalJc;
+import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.STPageOrientation;
 import org.docx4j.wml.SectPr;
@@ -64,6 +67,22 @@ public class Docx4jPageLayoutApplier implements PageLayoutApplier {
             pgMar.setHeader(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(headerFooter.getHeaderMargin())));
             pgMar.setFooter(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(headerFooter.getFooterMargin())));
         }
+
+        VerticalAlignment verticalAlignment = settings.getVerticalAlignment();
+        if (verticalAlignment != null) {
+            CTVerticalJc vAlign = factory.createCTVerticalJc();
+            vAlign.setVal(toSTVerticalJc(verticalAlignment));
+            sectPr.setVAlign(vAlign);
+        }
+    }
+
+    private STVerticalJc toSTVerticalJc(VerticalAlignment alignment) {
+        return switch (alignment) {
+            case TOP -> STVerticalJc.TOP;
+            case CENTER -> STVerticalJc.CENTER;
+            case BOTH -> STVerticalJc.BOTH;
+            case BOTTOM -> STVerticalJc.BOTTOM;
+        };
     }
 
     private PgMar getOrCreatePgMar(SectPr sectPr, ObjectFactory factory) {
