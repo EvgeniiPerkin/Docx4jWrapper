@@ -2,9 +2,11 @@ package ru.dev.docx4j_wrapper.builder;
 
 import java.util.Objects;
 
+import ru.dev.docx4j_wrapper.settings.GutterSettings;
 import ru.dev.docx4j_wrapper.settings.MarginSettings;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 
@@ -14,6 +16,7 @@ import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
         .format(PageFormat.A4)
         .orientation(Orientation.PORTRAIT)
         .margins(2.0, 2.0, 3.0, 1.5)
+        .gutter(0.5)
         .build();
 */
 public final class PageLayoutBuilder {
@@ -21,6 +24,8 @@ public final class PageLayoutBuilder {
     private PageSizeSettings pageSize;
     private Orientation orientation;
     private MarginSettings margins;
+    private Double gutterSize;
+    private GutterPosition gutterPosition;
 
     private PageLayoutBuilder() {
     }
@@ -105,6 +110,37 @@ public final class PageLayoutBuilder {
     }
 
     /**
+     * Задаёт размер переплётного поля. Значение в см.
+     *
+     * <p>Позиция по умолчанию — {@link GutterPosition#LEFT}.
+     * Изменить позицию можно через
+     * {@link #gutterPosition(GutterPosition)}.</p>
+     */
+    public PageLayoutBuilder gutter(double size) {
+        if (size <= 0) {
+            throw new IllegalArgumentException(
+                "gutter size must be greater than zero");
+        }
+
+        this.gutterSize = size;
+        return this;
+    }
+
+    /**
+     * Задаёт позицию переплётного поля.
+     *
+     * <p>Если {@link #gutter(double)} ещё не вызывался, позиция
+     * сохраняется и будет учтена при создании модели. Если задана
+     * только позиция без размера, переплётное поле не создаётся —
+     * в модели {@code gutter} остаётся {@code null}.</p>
+     */
+    public PageLayoutBuilder gutterPosition(GutterPosition position) {
+        this.gutterPosition = Objects.requireNonNull(
+                position, "GutterPosition must not be null");
+        return this;
+    }
+
+    /**
      * Создаёт модель настроек страницы.
      *
      * <p>Формат страницы в модели берётся из заданного размера —
@@ -127,12 +163,20 @@ public final class PageLayoutBuilder {
                 "Margins must be specified");
         }
 
+        GutterSettings gutter = null;
+        if (gutterSize != null) {
+            GutterPosition position = gutterPosition != null
+                ? gutterPosition
+                : GutterPosition.LEFT;
+            gutter = new GutterSettings(gutterSize, position);
+        }
+
         return new PageSettings(
             pageSize.getFormat(),
             orientation,
             pageSize,
             margins,
-            null,
+            gutter,
             null,
             null,
             null);
