@@ -1,6 +1,8 @@
 package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.settings.GutterSettings;
+import ru.dev.docx4j_wrapper.settings.HeaderFooterSettings;
 import ru.dev.docx4j_wrapper.settings.MarginSettings;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
@@ -46,12 +48,31 @@ public class Docx4jPageLayoutApplier implements PageLayoutApplier {
 
         MarginSettings margins = settings.getMargins();
 
-        PgMar pgMar = factory.createSectPrPgMar();
+        PgMar pgMar = getOrCreatePgMar(sectPr, factory);
         pgMar.setTop(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getTop())));
         pgMar.setBottom(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getBottom())));
         pgMar.setLeft(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getLeft())));
         pgMar.setRight(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(margins.getRight())));
-        sectPr.setPgMar(pgMar);
+
+        GutterSettings gutter = settings.getGutter();
+        if (gutter != null) {
+            pgMar.setGutter(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(gutter.getSize())));
+        }
+
+        HeaderFooterSettings headerFooter = settings.getHeaderFooter();
+        if (headerFooter != null) {
+            pgMar.setHeader(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(headerFooter.getHeaderMargin())));
+            pgMar.setFooter(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(headerFooter.getFooterMargin())));
+        }
+    }
+
+    private PgMar getOrCreatePgMar(SectPr sectPr, ObjectFactory factory) {
+        PgMar pgMar = sectPr.getPgMar();
+        if (pgMar == null) {
+            pgMar = factory.createSectPrPgMar();
+            sectPr.setPgMar(pgMar);
+        }
+        return pgMar;
     }
 
     private SectPr getOrCreateSectPr(
