@@ -1,52 +1,140 @@
 package ru.dev.docx4j_wrapper.builder;
 
-public class PageLayoutBuilder {
-    /*
-    Метод	                    Назначение
-    create()	                Создание билдера
-    format()	                Формат страницы
-    orientation()	            Ориентация
-    customSize()	            Пользовательский размер
-    margins()	                Все поля
-    top()	                    Верхнее поле
-    bottom()	                Нижнее поле
-    left()	                    Левое поле
-    right()	                    Правое поле
-    gutter()	                Переплётное поле
-    gutterPosition()	        Положение переплёта
-    mirrorMargins()	            Зеркальные поля
-    headerMargin()	            Положение верхнего колонтитула
-    footerMargin()	            Положение нижнего колонтитула
-    differentFirstPage()	    Отдельная первая страница
-    differentOddAndEvenPages()	Разные чётные и нечётные колонтитулы
-    verticalAlignment()	        Вертикальное выравнивание
-    pageBorder()	            Рамка страницы
-    preset()	                Готовая конфигурация
-    validate()	                Проверка настроек
-    apply()	                    Применение к документу
-    
-    Пример использования
+import java.util.Objects;
 
-    PageLayoutBuilder.create()
+import ru.dev.docx4j_wrapper.settings.MarginSettings;
+import ru.dev.docx4j_wrapper.settings.PageSettings;
+import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.enums.Orientation;
+import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+
+/*
+    Пример использования:
+    PageSettings pageSettings = PageLayoutBuilder.create()
         .format(PageFormat.A4)
         .orientation(Orientation.PORTRAIT)
-
         .margins(2.0, 2.0, 3.0, 1.5)
+        .build();
+*/
+public final class PageLayoutBuilder {
 
-        .gutter(0.5)
-        .gutterPosition(GutterPosition.LEFT)
-        .mirrorMargins(true)
+    private PageSizeSettings pageSize;
+    private Orientation orientation;
+    private MarginSettings margins;
 
-        .headerMargin(1.0)
-        .footerMargin(1.0)
+    private PageLayoutBuilder() {
+    }
 
-        .differentFirstPage(true)
-        .differentOddAndEvenPages(true)
+    public static PageLayoutBuilder create() {
+        return new PageLayoutBuilder();
+    }
 
-        .verticalAlignment(VerticalAlignment.TOP)
+    /**
+     * Задаёт стандартный формат страницы.
+     *
+     * <p>Для {@link PageFormat#CUSTOM} используйте
+     * {@link #customSize(double, double)}.</p>
+     */
+    public PageLayoutBuilder format(PageFormat format) {
+        Objects.requireNonNull(format, "PageFormat must not be null");
 
-        .validationMode(ValidationMode.STRICT)
+        if (format == PageFormat.CUSTOM) {
+            throw new IllegalArgumentException(
+                "Use customSize() for custom page size");
+        }
 
-        .apply(wordMLPackage);
-    */
+        this.pageSize = PageSizeSettings.standardSize(format);
+        return this;
+    }
+
+    /**
+     * Задаёт нестандартный размер страницы. Значения в см.
+     */
+    public PageLayoutBuilder customSize(double width, double height) {
+        if (width <= 0) {
+            throw new IllegalArgumentException(
+                "width must be greater than zero");
+        }
+
+        if (height <= 0) {
+            throw new IllegalArgumentException(
+                "height must be greater than zero");
+        }
+
+        this.pageSize = new PageSizeSettings(PageFormat.CUSTOM, width, height);
+        return this;
+    }
+
+    public PageLayoutBuilder orientation(Orientation orientation) {
+        this.orientation = Objects.requireNonNull(
+                orientation, "Orientation must not be null");
+        return this;
+    }
+
+    /**
+     * Значения в см.
+     */
+    public PageLayoutBuilder margins(
+            double top,
+            double bottom,
+            double left,
+            double right) {
+
+        if (top < 0) {
+            throw new IllegalArgumentException(
+                "top margin must not be negative");
+        }
+
+        if (bottom < 0) {
+            throw new IllegalArgumentException(
+                "bottom margin must not be negative");
+        }
+
+        if (left < 0) {
+            throw new IllegalArgumentException(
+                "left margin must not be negative");
+        }
+
+        if (right < 0) {
+            throw new IllegalArgumentException(
+                "right margin must not be negative");
+        }
+
+        this.margins = new MarginSettings(top, bottom, left, right, false);
+        return this;
+    }
+
+    /**
+     * Создаёт модель настроек страницы.
+     *
+     * <p>Формат страницы в модели берётся из заданного размера —
+     * {@code format()} и {@code customSize()} поддерживают согласованность
+     * формата и размеров автоматически.</p>
+     */
+    public PageSettings build() {
+        if (pageSize == null) {
+            throw new IllegalStateException(
+                "Page size must be specified: use format() or customSize()");
+        }
+
+        if (orientation == null) {
+            throw new IllegalStateException(
+                "Orientation must be specified");
+        }
+
+        if (margins == null) {
+            throw new IllegalStateException(
+                "Margins must be specified");
+        }
+
+        return new PageSettings(
+            pageSize.getFormat(),
+            orientation,
+            pageSize,
+            margins,
+            null,
+            null,
+            null,
+            null);
+    }
 }
