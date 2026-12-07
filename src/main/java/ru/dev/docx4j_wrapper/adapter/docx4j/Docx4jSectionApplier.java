@@ -17,6 +17,7 @@ public final class Docx4jSectionApplier {
 
     private final PageLayoutApplier pageLayoutApplier;
     private final Docx4jBorderApplier borderApplier;
+    private final Docx4jHeaderFooterApplier headerFooterApplier;
 
     public Docx4jSectionApplier() {
         this(new Docx4jPageLayoutApplier(), new Docx4jBorderApplier());
@@ -33,6 +34,8 @@ public final class Docx4jSectionApplier {
         this.borderApplier = Objects.requireNonNull(
             borderApplier,
             "Docx4jBorderApplier must not be null");
+
+        this.headerFooterApplier = new Docx4jHeaderFooterApplier();
     }
 
     /**
@@ -114,6 +117,17 @@ public final class Docx4jSectionApplier {
             borderApplier.apply(
                 settings.getPageSettings().getBorder(),
                 context);
+        }
+
+        if (settings.getHeaderFooterContent() != null) {
+            SectPr sectPr = context.getMainDocumentPart()
+                    .getJaxbElement()
+                    .getBody()
+                    .getSectPr();
+            headerFooterApplier.apply(
+                settings.getHeaderFooterContent(),
+                context.getMainDocumentPart(),
+                sectPr);
         }
     }
 
