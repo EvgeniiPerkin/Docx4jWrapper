@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,7 @@ import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.wml.BooleanDefaultTrue;
+import org.docx4j.wml.CTSettings;
 import org.docx4j.wml.CTRel;
 import org.docx4j.wml.Ftr;
 import org.docx4j.wml.FooterReference;
@@ -574,6 +576,107 @@ class Docx4jHeaderFooterApplierTest {
 
             assertNull(sectPr.getTitlePg(),
                     "titlePg should not be set when all variants are null");
+        }
+
+        // -----------------------------------------------------------------
+        // 3.8. evenAndOddHeaders
+        // -----------------------------------------------------------------
+
+        @Test
+        @DisplayName("EVEN Header задан → evenAndOddHeaders установлен")
+        void evenHeader_setsEvenAndOddHeaders() throws Exception {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .evenHeader(header("eh"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            var settingsPart = mainDocumentPart.getDocumentSettingsPart();
+            assertNotNull(settingsPart, "SettingsPart should exist");
+            CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+            assertNotNull(settings.getEvenAndOddHeaders(),
+                    "evenAndOddHeaders should be set when evenHeader is present");
+        }
+
+        @Test
+        @DisplayName("EVEN Footer задан → evenAndOddHeaders установлен")
+        void evenFooter_setsEvenAndOddHeaders() throws Exception {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .evenFooter(footer("ef"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            var settingsPart = mainDocumentPart.getDocumentSettingsPart();
+            assertNotNull(settingsPart, "SettingsPart should exist");
+            CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+            assertNotNull(settings.getEvenAndOddHeaders(),
+                    "evenAndOddHeaders should be set when evenFooter is present");
+        }
+
+        @Test
+        @DisplayName("Оба EVEN-варианта заданы → evenAndOddHeaders установлен")
+        void bothEvenVariants_setsEvenAndOddHeaders() throws Exception {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .evenHeader(header("eh"))
+                    .evenFooter(footer("ef"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            var settingsPart = mainDocumentPart.getDocumentSettingsPart();
+            CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+            assertNotNull(settings.getEvenAndOddHeaders(),
+                    "evenAndOddHeaders should be set when both EVEN variants are present");
+        }
+
+        @Test
+        @DisplayName("Без EVEN-вариантов → evenAndOddHeaders не установлен")
+        void noEvenVariants_evenAndOddHeadersNotSet() throws Exception {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .defaultHeader(header("dh"))
+                    .defaultFooter(footer("df"))
+                    .firstPageHeader(header("fh"))
+                    .firstPageFooter(footer("ff"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            var settingsPart = mainDocumentPart.getDocumentSettingsPart();
+            if (settingsPart != null) {
+                CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+                assertNull(settings.getEvenAndOddHeaders(),
+                        "evenAndOddHeaders should not be set when no EVEN variants are present");
+            }
+        }
+
+        @Test
+        @DisplayName("Повторный вызов не создаёт дубликаты и не сбрасывает настройки")
+        void repeatedApply_isIdempotent() throws Exception {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .evenHeader(header("eh"))
+                    .evenFooter(footer("ef"))
+                    .build();
+
+            // Первый вызов
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            var settingsPart1 = mainDocumentPart.getDocumentSettingsPart();
+            assertNotNull(settingsPart1);
+            CTSettings settings1 = (CTSettings) settingsPart1.getJaxbElement();
+            assertNotNull(settings1.getEvenAndOddHeaders());
+
+            // Второй вызов с тем же контентом
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            var settingsPart2 = mainDocumentPart.getDocumentSettingsPart();
+            assertNotNull(settingsPart2);
+            // Тот же объект SettingsPart (не создан новый)
+            assertSame(settingsPart1, settingsPart2,
+                    "SettingsPart should not be recreated on repeated apply");
+            CTSettings settings2 = (CTSettings) settingsPart2.getJaxbElement();
+            assertNotNull(settings2.getEvenAndOddHeaders(),
+                    "evenAndOddHeaders should still be set after repeated apply");
         }
     }
 
