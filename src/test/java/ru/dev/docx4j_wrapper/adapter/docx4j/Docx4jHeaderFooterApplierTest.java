@@ -3,15 +3,26 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.docx4j.jaxb.Context;
 import org.docx4j.openpackaging.parts.PartName;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.wml.CTRel;
 import org.docx4j.wml.Ftr;
+import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.Hdr;
+import org.docx4j.wml.HdrFtrRef;
+import org.docx4j.wml.HeaderReference;
 import org.docx4j.wml.P;
+import org.docx4j.wml.SectPr;
 import org.docx4j.wml.Tbl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,14 +31,18 @@ import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.builder.FooterBuilder;
 import ru.dev.docx4j_wrapper.builder.HeaderBuilder;
+import ru.dev.docx4j_wrapper.builder.HeaderFooterBuilder;
 import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
 import ru.dev.docx4j_wrapper.builder.TableBuilder;
 import ru.dev.docx4j_wrapper.builder.TableCellBuilder;
 import ru.dev.docx4j_wrapper.builder.TableRowBuilder;
 import ru.dev.docx4j_wrapper.content.FooterContent;
 import ru.dev.docx4j_wrapper.content.HeaderContent;
+import ru.dev.docx4j_wrapper.content.HeaderFooterContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
+import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.core.DocumentFactory;
 
 @DisplayName("Docx4jHeaderFooterApplier")
 class Docx4jHeaderFooterApplierTest {
@@ -215,7 +230,282 @@ class Docx4jHeaderFooterApplierTest {
     }
 
     // ---------------------------------------------------------------------
-    // 3. Некорректные аргументы
+    // 3. Оркестрация apply()
+    // ---------------------------------------------------------------------
+
+    @Nested
+    @DisplayName("Оркестрация apply()")
+    class ApplyOrchestration {
+
+        private DocumentContext context;
+        private MainDocumentPart mainDocumentPart;
+        private SectPr sectPr;
+
+        @BeforeEach
+        void setUp() throws Exception {
+            context = DocumentFactory.create();
+            mainDocumentPart = context.getMainDocumentPart();
+            sectPr = Context.getWmlObjectFactory().createSectPr();
+        }
+
+        // Helpers
+        private HeaderContent header(String text) {
+            return new HeaderBuilder().add(paragraph(text)).build();
+        }
+
+        private FooterContent footer(String text) {
+            return new FooterBuilder().add(paragraph(text)).build();
+        }
+
+        private CTRel findReference(HdrFtrRef type) {
+            return sectPr.getEGHdrFtrReferences().stream()
+                    .filter(r -> referenceType(r) == type)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        private HdrFtrRef referenceType(CTRel rel) {
+            if (rel instanceof HeaderReference hr) return hr.getType();
+            if (rel instanceof FooterReference fr) return fr.getType();
+            return null;
+        }
+
+        private Set<String> partNames(String prefix) {
+            return mainDocumentPart.getPackage()
+                    .getParts().getParts().keySet().stream()
+                    .filter(p -> p.getName().startsWith(prefix))
+                    .map(PartName::getName)
+                    .collect(Collectors.toSet());
+        }
+
+        // -----------------------------------------------------------------
+        // 3.1. Все шесть вариантов
+        // -----------------------------------------------------------------
+
+        @Test
+        @DisplayName("Все шесть вариантов → шесть частей и шесть ссылок")
+        void allSixVariants_createsSixPartsAndReferences() {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .firstPageHeader(header("fh"))
+                    .firstPageFooter(footer("ff"))
+                    .defaultHeader(header("dh"))
+                    .defaultFooter(footer("df"))
+                    .evenHeader(header("eh"))
+                    .evenFooter(footer("ef"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            assertEquals(6, sectPr.getEGHdrFtrReferences().size(),
+                    "SectPr should contain 6 references");
+
+            for (HdrFtrRef type : HdrFtrRef.values()) {
+                assertNotNull(findReference(type),
+                        "Reference of type " + type + " should be present");
+            }
+
+            assertEquals(3, partNames("/word/header").size(),
+                    "Should have 3 header parts");
+            assertEquals(3, partNames("/word/footer").size(),
+                    "Should have 3 footer parts");
+        }
+
+        // -----------------------------------------------------------------
+        // 3.2. Каждый тип ссылки по отдельности
+        // -----------------------------------------------------------------
+
+        @Test
+        @DisplayName("FIRST header → HeaderReference(FIRST) с валидным relId")
+        void firstPageHeader_createsFirstHeaderReference() {
+            assertReferenceCreated(
+                    b -> b.firstPageHeader(header("fh")),
+                    HdrFtrRef.FIRST, HeaderReference.class);
+        }
+
+        @Test
+        @DisplayName("FIRST footer → FooterReference(FIRST) с валидным relId")
+        void firstPageFooter_createsFirstFooterReference() {
+            assertReferenceCreated(
+                    b -> b.firstPageFooter(footer("ff")),
+                    HdrFtrRef.FIRST, FooterReference.class);
+        }
+
+        @Test
+        @DisplayName("DEFAULT header → HeaderReference(DEFAULT) с валидным relId")
+        void defaultHeader_createsDefaultHeaderReference() {
+            assertReferenceCreated(
+                    b -> b.defaultHeader(header("dh")),
+                    HdrFtrRef.DEFAULT, HeaderReference.class);
+        }
+
+        @Test
+        @DisplayName("DEFAULT footer → FooterReference(DEFAULT) с валидным relId")
+        void defaultFooter_createsDefaultFooterReference() {
+            assertReferenceCreated(
+                    b -> b.defaultFooter(footer("df")),
+                    HdrFtrRef.DEFAULT, FooterReference.class);
+        }
+
+        @Test
+        @DisplayName("EVEN header → HeaderReference(EVEN) с валидным relId")
+        void evenHeader_createsEvenHeaderReference() {
+            assertReferenceCreated(
+                    b -> b.evenHeader(header("eh")),
+                    HdrFtrRef.EVEN, HeaderReference.class);
+        }
+
+        @Test
+        @DisplayName("EVEN footer → FooterReference(EVEN) с валидным relId")
+        void evenFooter_createsEvenFooterReference() {
+            assertReferenceCreated(
+                    b -> b.evenFooter(footer("ef")),
+                    HdrFtrRef.EVEN, FooterReference.class);
+        }
+
+        @FunctionalInterface
+        private interface BuilderAction {
+            HeaderFooterBuilder apply(HeaderFooterBuilder builder);
+        }
+
+        private <T extends CTRel> void assertReferenceCreated(
+                BuilderAction action,
+                HdrFtrRef expectedType,
+                Class<T> expectedClass) {
+
+            HeaderFooterContent content = action.apply(
+                    new HeaderFooterBuilder()).build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            CTRel ref = findReference(expectedType);
+            assertNotNull(ref,
+                    "Reference of type " + expectedType + " should be present");
+            assertInstanceOf(expectedClass, ref,
+                    "Reference should be a " + expectedClass.getSimpleName());
+
+            String id = ref.getId();
+            assertNotNull(id, "Reference should have an id");
+            assertTrue(!id.isEmpty(), "Reference id should not be empty");
+
+            assertNotNull(mainDocumentPart.getRelationshipsPart()
+                            .getRelationshipByID(id),
+                    "Relationship should exist for the reference id");
+        }
+
+        // -----------------------------------------------------------------
+        // 3.3. Null-варианты пропускаются
+        // -----------------------------------------------------------------
+
+        @Test
+        @DisplayName("Null-варианты пропускаются — части не создаются")
+        void nullVariants_areSkipped() {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .defaultHeader(header("dh"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            assertEquals(1, sectPr.getEGHdrFtrReferences().size(),
+                    "Only DEFAULT header reference should be present");
+            assertNotNull(findReference(HdrFtrRef.DEFAULT));
+            assertNull(findReference(HdrFtrRef.FIRST),
+                    "FIRST reference should not be present");
+            assertNull(findReference(HdrFtrRef.EVEN),
+                    "EVEN reference should not be present");
+
+            assertEquals(1, partNames("/word/header").size(),
+                    "Should have exactly 1 header part");
+            assertTrue(partNames("/word/footer").isEmpty(),
+                    "Should have no footer parts");
+        }
+
+        // -----------------------------------------------------------------
+        // 3.4. Все null → нет частей и ссылок
+        // -----------------------------------------------------------------
+
+        @Test
+        @DisplayName("Все null → нет частей и ссылок")
+        void allNull_noPartsNoReferences() {
+            HeaderFooterContent content = new HeaderFooterBuilder().build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            assertTrue(sectPr.getEGHdrFtrReferences().isEmpty(),
+                    "SectPr should have no references");
+            assertTrue(partNames("/word/header").isEmpty(),
+                    "Should have no header parts");
+            assertTrue(partNames("/word/footer").isEmpty(),
+                    "Should have no footer parts");
+        }
+
+        // -----------------------------------------------------------------
+        // 3.5. Уникальность имён частей
+        // -----------------------------------------------------------------
+
+        @Test
+        @DisplayName("Имена частей уникальны и следуют шаблону")
+        void partNames_areUniqueAndFollowPattern() {
+            HeaderFooterContent content = new HeaderFooterBuilder()
+                    .firstPageHeader(header("fh"))
+                    .defaultHeader(header("dh"))
+                    .evenHeader(header("eh"))
+                    .firstPageFooter(footer("ff"))
+                    .defaultFooter(footer("df"))
+                    .evenFooter(footer("ef"))
+                    .build();
+
+            applier.apply(content, mainDocumentPart, sectPr);
+
+            Set<String> headerNames = partNames("/word/header");
+            Set<String> footerNames = partNames("/word/footer");
+
+            assertEquals(3, headerNames.size(), "Should have 3 unique header names");
+            assertEquals(3, footerNames.size(), "Should have 3 unique footer names");
+
+            // Имена следуют шаблону /word/header{N}.xml и /word/footer{N}.xml
+            for (String name : headerNames) {
+                assertTrue(name.matches("/word/header\\d+\\.xml"),
+                        "Header name should follow pattern: " + name);
+            }
+            for (String name : footerNames) {
+                assertTrue(name.matches("/word/footer\\d+\\.xml"),
+                        "Footer name should follow pattern: " + name);
+            }
+        }
+
+        // -----------------------------------------------------------------
+        // 3.6. Некорректные аргументы apply()
+        // -----------------------------------------------------------------
+
+        @Test
+        @DisplayName("apply(null, ...) → NullPointerException")
+        void apply_nullContent_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> applier.apply(null, mainDocumentPart, sectPr),
+                    "apply(null, ...) should throw NullPointerException");
+        }
+
+        @Test
+        @DisplayName("apply(..., null, ...) → NullPointerException")
+        void apply_nullMainDocumentPart_throwsNPE() {
+            HeaderFooterContent content = new HeaderFooterBuilder().build();
+            assertThrows(NullPointerException.class,
+                    () -> applier.apply(content, null, sectPr),
+                    "apply(..., null, ...) should throw NullPointerException");
+        }
+
+        @Test
+        @DisplayName("apply(..., ..., null) → NullPointerException")
+        void apply_nullSectPr_throwsNPE() {
+            HeaderFooterContent content = new HeaderFooterBuilder().build();
+            assertThrows(NullPointerException.class,
+                    () -> applier.apply(content, mainDocumentPart, null),
+                    "apply(..., ..., null) should throw NullPointerException");
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. Некорректные аргументы
     // ---------------------------------------------------------------------
 
     @Nested
