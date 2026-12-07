@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.BorderColor;
 import ru.dev.docx4j_wrapper.settings.BorderSize;
 import ru.dev.docx4j_wrapper.settings.TableBorders;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
@@ -316,6 +317,92 @@ class TableBuilderTest {
             assertThrows(NullPointerException.class,
                     () -> new TableBuilder().borderSize(null),
                     "borderSize(null) should throw NullPointerException");
+        }
+    }
+
+    @Nested
+    @DisplayName("Цвет границ таблицы")
+    class TableBorderColor {
+
+        @Test
+        @DisplayName("build() сохраняет заданный цвет границ")
+        void shouldPreserveBorderColor() {
+            BorderColor borderColor = new BorderColor(
+                    "FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF");
+
+            TableContent table = new TableBuilder()
+                    .borderColor(borderColor)
+                    .build();
+
+            assertEquals("FF0000", table.getSettings().getBorderColor().getTop());
+            assertEquals("00FF00", table.getSettings().getBorderColor().getBottom());
+            assertEquals("0000FF", table.getSettings().getBorderColor().getLeft());
+            assertEquals("FFFF00", table.getSettings().getBorderColor().getRight());
+            assertEquals("FF00FF", table.getSettings().getBorderColor().getInsideH());
+            assertEquals("00FFFF", table.getSettings().getBorderColor().getInsideV());
+        }
+
+        @Test
+        @DisplayName("build() приводит цвета границ к uppercase")
+        void shouldNormalizeBorderColorsToUpperCase() {
+            BorderColor borderColor = new BorderColor(
+                    "ff0000", "00ff00", "0000ff", "ffff00", "ff00ff", "00ffff");
+
+            TableContent table = new TableBuilder()
+                    .borderColor(borderColor)
+                    .build();
+
+            assertEquals("FF0000", table.getSettings().getBorderColor().getTop());
+            assertEquals("00FF00", table.getSettings().getBorderColor().getBottom());
+            assertEquals("0000FF", table.getSettings().getBorderColor().getLeft());
+            assertEquals("FFFF00", table.getSettings().getBorderColor().getRight());
+            assertEquals("FF00FF", table.getSettings().getBorderColor().getInsideH());
+            assertEquals("00FFFF", table.getSettings().getBorderColor().getInsideV());
+        }
+
+        @Test
+        @DisplayName("build() допускает null для отдельных сторон цвета границ")
+        void shouldSupportNullBorderColors() {
+            BorderColor borderColor = new BorderColor(
+                    "FF0000", null, "0000FF", null, null, "00FFFF");
+
+            TableContent table = new TableBuilder()
+                    .borderColor(borderColor)
+                    .build();
+
+            assertEquals("FF0000", table.getSettings().getBorderColor().getTop());
+            assertNull(table.getSettings().getBorderColor().getBottom());
+            assertEquals("0000FF", table.getSettings().getBorderColor().getLeft());
+            assertNull(table.getSettings().getBorderColor().getRight());
+            assertNull(table.getSettings().getBorderColor().getInsideH());
+            assertEquals("00FFFF", table.getSettings().getBorderColor().getInsideV());
+        }
+
+        @Test
+        @DisplayName("По умолчанию цвет границ не задан")
+        void shouldUseNullBorderColorByDefault() {
+            TableContent table = new TableBuilder().build();
+
+            assertNull(table.getSettings().getBorderColor());
+        }
+
+        @Test
+        @DisplayName("borderColor(null) → NullPointerException")
+        void shouldThrowWhenBorderColorIsNull() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableBuilder().borderColor(null),
+                    "borderColor(null) should throw NullPointerException");
+        }
+
+        @Test
+        @DisplayName("Некорректный HEX вызывает IllegalArgumentException")
+        void shouldThrowWhenBorderColorIsInvalid() {
+            BorderColor invalid = new BorderColor(
+                    "GGGGGG", null, null, null, null, null);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().borderColor(invalid),
+                    "borderColor with invalid hex should throw IllegalArgumentException");
         }
     }
 
