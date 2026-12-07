@@ -2,6 +2,7 @@ package ru.dev.docx4j_wrapper.builder;
 
 import java.util.Objects;
 
+import ru.dev.docx4j_wrapper.content.HeaderFooterContent;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.SectionSettings;
 import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
@@ -13,6 +14,7 @@ public final class SectionBuilder {
     private String name;
     private SectionBreak sectionBreak = SectionBreak.NEXT_PAGE;
     private PageSettings pageSettings;
+    private HeaderFooterContent headerFooterContent;
 
     SectionBuilder(DocumentBuilder documentBuilder) {
         this.documentBuilder = Objects.requireNonNull(
@@ -41,6 +43,12 @@ public final class SectionBuilder {
         return this;
     }
 
+    public SectionBuilder headerFooter(HeaderFooterContent content) {
+        this.headerFooterContent = Objects.requireNonNull(
+                content, "HeaderFooterContent must not be null");
+        return this;
+    }
+
     public void apply() {
 
         if (id == null || id.trim().isEmpty()) {
@@ -60,7 +68,8 @@ public final class SectionBuilder {
                 name,
                 sectionBreak,
                 order,
-                pageSettings
+                pageSettings,
+                headerFooterContent
         );
 
         documentBuilder.addSection(settings);
