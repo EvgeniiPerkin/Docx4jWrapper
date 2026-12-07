@@ -3,12 +3,14 @@ package ru.dev.docx4j_wrapper.builder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.BorderColor;
 import ru.dev.docx4j_wrapper.settings.BorderSize;
 import ru.dev.docx4j_wrapper.settings.TableBorders;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
@@ -26,6 +28,7 @@ public final class TableBuilder {
     private TableCellSpacing cellSpacing;
     private TableBorders tableBorders;
     private BorderSize borderSize;
+    private BorderColor borderColor;
 
     private final List<TableRowContent> rows = new ArrayList<>();
     private final List<TableColumnSettings> columns = new ArrayList<>();
@@ -77,6 +80,34 @@ public final class TableBuilder {
         return this;
     }
 
+    public TableBuilder borderColor(BorderColor borderColor) {
+        Objects.requireNonNull(borderColor, "borderColor must not be null");
+
+        this.borderColor = new BorderColor(
+                normalizeColor(borderColor.getTop()),
+                normalizeColor(borderColor.getBottom()),
+                normalizeColor(borderColor.getLeft()),
+                normalizeColor(borderColor.getRight()),
+                normalizeColor(borderColor.getInsideH()),
+                normalizeColor(borderColor.getInsideV())
+        );
+
+        return this;
+    }
+
+    private String normalizeColor(String color) {
+        if (color == null) {
+            return null;
+        }
+
+        if (!color.matches("[0-9a-fA-F]{6}")) {
+            throw new IllegalArgumentException(
+                    "color must be a 6-digit hex value");
+        }
+
+        return color.toUpperCase(Locale.ROOT);
+    }
+
     public TableBuilder column(double width) {
         if (width <= 0 || width > 100) {
             throw new IllegalArgumentException(
@@ -124,7 +155,8 @@ public final class TableBuilder {
                 indent,
                 cellSpacing,
                 tableBorders,
-                borderSize
+                borderSize,
+                borderColor
         );
 
         return new TableContent(rows, settings, columns);
