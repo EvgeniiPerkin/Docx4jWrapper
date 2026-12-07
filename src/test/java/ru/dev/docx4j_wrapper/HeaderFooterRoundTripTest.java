@@ -21,6 +21,7 @@ import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
+import org.docx4j.wml.CTSettings;
 import org.docx4j.wml.CTRel;
 import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.Ftr;
@@ -294,6 +295,103 @@ class HeaderFooterRoundTripTest {
         // 4. Проверяем, что titlePg отсутствует
         assertNull(sectPr.getTitlePg(),
                 "titlePg should not be present when no FIRST variants are set");
+    }
+
+    @Test
+    @DisplayName("evenAndOddHeaders сохраняется после save/reload при EVEN-вариантах")
+    void shouldPreserveEvenAndOddHeadersAfterReload(@TempDir Path tempDir)
+            throws Exception {
+
+        // 1. Создаём документ с EVEN-колонтитулами
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        builder.section()
+                .id("section-1")
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .evenHeader(new HeaderBuilder()
+                                .add(paragraph("Even Header"))
+                                .build())
+                        .evenFooter(new FooterBuilder()
+                                .add(paragraph("Even Footer"))
+                                .build())
+                        .defaultHeader(new HeaderBuilder()
+                                .add(paragraph("Default Header"))
+                                .build())
+                        .build())
+                .apply();
+
+        // 2. Сохраняем DOCX
+        File file = tempDir.resolve("even-odd-headers.docx").toFile();
+        context.getWordPackage().save(file);
+
+        // Копия в target/test-docs для визуального просмотра
+        Path targetDir = Path.of("target", "test-docs");
+        Files.createDirectories(targetDir);
+        Files.copy(
+                file.toPath(),
+                targetDir.resolve("even-odd-headers.docx"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        // 3. Загружаем DOCX заново
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+
+        // 4. Проверяем evenAndOddHeaders
+        var settingsPart = mainPart.getDocumentSettingsPart();
+        assertNotNull(settingsPart, "SettingsPart should exist");
+        CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+        assertNotNull(settings.getEvenAndOddHeaders(),
+                "evenAndOddHeaders should be preserved after save/reload");
+
+        // 5. Проверяем, что EVEN-ссылки тоже на месте
+        SectPr sectPr = mainPart.getJaxbElement().getBody().getSectPr();
+        assertSpecialReferencePreserved(
+                mainPart, sectPr, HdrFtrRef.EVEN, HeaderReference.class,
+                "Even Header");
+        assertSpecialReferencePreserved(
+                mainPart, sectPr, HdrFtrRef.EVEN, FooterReference.class,
+                "Even Footer");
+    }
+
+    @Test
+    @DisplayName("evenAndOddHeaders отсутствует, если EVEN-варианты не заданы")
+    void shouldNotHaveEvenAndOddHeadersWhenNoEvenVariants(@TempDir Path tempDir)
+            throws Exception {
+
+        // 1. Создаём документ без EVEN-колонтитулов
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        builder.section()
+                .id("section-1")
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .defaultHeader(new HeaderBuilder()
+                                .add(paragraph("Default Header"))
+                                .build())
+                        .defaultFooter(new FooterBuilder()
+                                .add(paragraph("Default Footer"))
+                                .build())
+                        .build())
+                .apply();
+
+        // 2. Сохраняем DOCX
+        File file = tempDir.resolve("no-even-odd-headers.docx").toFile();
+        context.getWordPackage().save(file);
+
+        // 3. Загружаем DOCX заново
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+
+        // 4. Проверяем, что evenAndOddHeaders отсутствует
+        var settingsPart = mainPart.getDocumentSettingsPart();
+        if (settingsPart != null) {
+            CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+            assertNull(settings.getEvenAndOddHeaders(),
+                    "evenAndOddHeaders should not be present when no EVEN variants are set");
+        }
     }
 
     // ---------------------------------------------------------------------
