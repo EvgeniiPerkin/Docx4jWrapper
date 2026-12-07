@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.settings.PageSettings;
+import ru.dev.docx4j_wrapper.settings.enums.BorderDisplay;
+import ru.dev.docx4j_wrapper.settings.enums.BorderStyle;
 import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
@@ -503,7 +505,76 @@ class PageLayoutBuilderTest {
     }
 
     // =====================================================================
-    // 7. build() — обязательные параметры
+    // 7. pageBorder()
+    // =====================================================================
+
+    @Nested
+    @DisplayName("pageBorder()")
+    class PageBorder {
+
+        @Test
+        @DisplayName("pageBorder создаёт BorderSettings")
+        void shouldCreateBorderSettings() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .pageBorder()
+                    .build();
+
+            assertNotNull(settings.getBorder());
+        }
+
+        @Test
+        @DisplayName("pageBorder задаёт все значения по умолчанию")
+        void shouldSetAllDefaultValues() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .pageBorder()
+                    .build();
+
+            var border = settings.getBorder();
+            assertTrue(border.isEnabled());
+            assertEquals(12, border.getSize());
+            assertEquals("000000", border.getColor());
+            assertEquals(BorderStyle.SINGLE, border.getStyle());
+            assertEquals(0, border.getSpace());
+            assertEquals(BorderDisplay.ALL_PAGES, border.getDisplay());
+            assertTrue(border.isTop());
+            assertTrue(border.isBottom());
+            assertTrue(border.isLeft());
+            assertTrue(border.isRight());
+        }
+
+        @Test
+        @DisplayName("повторный вызов pageBorder не создаёт побочных эффектов")
+        void shouldNotCreateSideEffectsOnRepeatedCall() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .pageBorder()
+                    .pageBorder()
+                    .build();
+
+            var border = settings.getBorder();
+            assertTrue(border.isEnabled());
+            assertEquals(12, border.getSize());
+            assertEquals("000000", border.getColor());
+            assertEquals(BorderStyle.SINGLE, border.getStyle());
+            assertEquals(0, border.getSpace());
+            assertEquals(BorderDisplay.ALL_PAGES, border.getDisplay());
+            assertTrue(border.isTop());
+            assertTrue(border.isBottom());
+            assertTrue(border.isLeft());
+            assertTrue(border.isRight());
+        }
+    }
+
+    // =====================================================================
+    // 8. build() — обязательные параметры
     // =====================================================================
 
     @Nested
@@ -545,7 +616,7 @@ class PageLayoutBuilderTest {
     }
 
     // =====================================================================
-    // 8. Незаданные настройки
+    // 9. Незаданные настройки
     // =====================================================================
 
     @Nested
