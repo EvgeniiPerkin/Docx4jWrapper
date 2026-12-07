@@ -2,11 +2,14 @@ package ru.dev.docx4j_wrapper.builder;
 
 import java.util.Objects;
 
+import ru.dev.docx4j_wrapper.settings.BorderSettings;
 import ru.dev.docx4j_wrapper.settings.GutterSettings;
 import ru.dev.docx4j_wrapper.settings.HeaderFooterSettings;
 import ru.dev.docx4j_wrapper.settings.MarginSettings;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.enums.BorderDisplay;
+import ru.dev.docx4j_wrapper.settings.enums.BorderStyle;
 import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
@@ -33,6 +36,7 @@ public final class PageLayoutBuilder {
     private Double footerMargin;
     private Boolean differentFirstPage;
     private Boolean differentOddAndEvenPages;
+    private BorderSettings border;
 
     private PageLayoutBuilder() {
     }
@@ -200,6 +204,26 @@ public final class PageLayoutBuilder {
     }
 
     /**
+     * Включает рамку страницы со значениями по умолчанию:
+     * размер 12, цвет {@code "000000"}, стиль {@link BorderStyle#SINGLE},
+     * отступ 0, отображение на всех страницах, все четыре стороны.
+     */
+    public PageLayoutBuilder pageBorder() {
+        this.border = new BorderSettings(
+            true,
+            12,
+            "000000",
+            BorderStyle.SINGLE,
+            0,
+            BorderDisplay.ALL_PAGES,
+            true,
+            true,
+            true,
+            true);
+        return this;
+    }
+
+    /**
      * Создаёт модель настроек страницы.
      *
      * <p>Формат страницы в модели берётся из заданного размера —
@@ -249,7 +273,7 @@ public final class PageLayoutBuilder {
             margins,
             gutter,
             headerFooter,
-            null,
+            border,
             null);
     }
 }
