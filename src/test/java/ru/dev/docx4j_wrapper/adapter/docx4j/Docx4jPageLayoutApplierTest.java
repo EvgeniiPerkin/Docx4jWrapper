@@ -1,0 +1,344 @@
+package ru.dev.docx4j_wrapper.adapter.docx4j;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.math.BigInteger;
+
+import org.docx4j.jaxb.Context;
+import org.docx4j.wml.Body;
+import org.docx4j.wml.ObjectFactory;
+import org.docx4j.wml.SectPr;
+import org.docx4j.wml.SectPr.PgMar;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.core.DocumentFactory;
+import ru.dev.docx4j_wrapper.settings.GutterSettings;
+import ru.dev.docx4j_wrapper.settings.HeaderFooterSettings;
+import ru.dev.docx4j_wrapper.settings.MarginSettings;
+import ru.dev.docx4j_wrapper.settings.PageSettings;
+import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
+import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
+import ru.dev.docx4j_wrapper.settings.enums.Orientation;
+import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+
+@DisplayName("Docx4jPageLayoutApplier")
+class Docx4jPageLayoutApplierTest {
+
+    private Docx4jPageLayoutApplier applier;
+
+    @BeforeEach
+    void setUp() {
+        applier = new Docx4jPageLayoutApplier();
+    }
+
+    // ---------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------
+
+    private DocumentContext createContext() {
+        try {
+            return DocumentFactory.create();
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to create empty context", e);
+        }
+    }
+
+    private Body getBody(DocumentContext context) {
+        return context.getMainDocumentPart().getJaxbElement().getBody();
+    }
+
+    private SectPr getBodySectPr(DocumentContext context) {
+        return getBody(context).getSectPr();
+    }
+
+    /**
+     * Создаёт PageSettings с заданными gutter и headerFooter
+     * (null = настройка не задана).
+     */
+    private PageSettings pageSettings(
+            GutterSettings gutter,
+            HeaderFooterSettings headerFooter) {
+
+        return new PageSettings(
+                PageFormat.A4,
+                Orientation.PORTRAIT,
+                new PageSizeSettings(PageFormat.A4, 21.0, 29.7),
+                new MarginSettings(2.0, 2.0, 3.0, 1.5, false),
+                gutter,
+                headerFooter,
+                null, // border
+                null  // verticalAlignment
+        );
+    }
+
+    /**
+     * Гарантирует наличие PgMar в body.SectPr и задаёт в нём
+     * существующие значения (имитация загруженного документа).
+     */
+    private PgMar ensurePgMar(
+            DocumentContext context,
+            BigInteger header,
+            BigInteger footer,
+            BigInteger gutter) {
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+        Body body = getBody(context);
+
+        if (body.getSectPr() == null) {
+            body.setSectPr(factory.createSectPr());
+        }
+        SectPr sectPr = body.getSectPr();
+
+        if (sectPr.getPgMar() == null) {
+            sectPr.setPgMar(factory.createSectPrPgMar());
+        }
+        PgMar pgMar = sectPr.getPgMar();
+
+        if (header != null) {
+            pgMar.setHeader(header);
+        }
+        if (footer != null) {
+            pgMar.setFooter(footer);
+        }
+        if (gutter != null) {
+            pgMar.setGutter(gutter);
+        }
+        return pgMar;
+    }
+
+    // =====================================================================
+    // 1. Проверка значений
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Применение значений")
+    class ApplyingValues {
+
+        @Test
+        @DisplayName("gutter задаётся в PgMar.gutter (см → dxa)")
+        void shouldSetGutterInPgMar() {
+            DocumentContext context = createContext();
+
+            applier.apply(
+                    pageSettings(new GutterSettings(1.0, GutterPosition.LEFT), null),
+                    context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertNotNull(pgMar, "PgMar should be set");
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.0)),
+                    pgMar.getGutter(),
+                    "gutter should be 1.0cm in dxa");
+        }
+
+        @Test
+        @DisplayName("headerMargin задаётся в PgMar.header (см → dxa)")
+        void shouldSetHeaderInPgMar() {
+            DocumentContext context = createContext();
+
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.5, 2.0, false, false);
+            applier.apply(pageSettings(null, headerFooter), context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertNotNull(pgMar, "PgMar should be set");
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.5)),
+                    pgMar.getHeader(),
+                    "header should be 1.5cm in dxa");
+        }
+
+        @Test
+        @DisplayName("footerMargin задаётся в PgMar.footer (см → dxa)")
+        void shouldSetFooterInPgMar() {
+            DocumentContext context = createContext();
+
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.5, 2.0, false, false);
+            applier.apply(pageSettings(null, headerFooter), context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertNotNull(pgMar, "PgMar should be set");
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(2.0)),
+                    pgMar.getFooter(),
+                    "footer should be 2.0cm in dxa");
+        }
+
+        @Test
+        @DisplayName("gutter и header/footer задаются одновременно")
+        void shouldSetGutterAndHeaderFooterTogether() {
+            DocumentContext context = createContext();
+
+            GutterSettings gutter = new GutterSettings(0.5, GutterPosition.LEFT);
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.0, 1.25, false, false);
+            applier.apply(pageSettings(gutter, headerFooter), context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(0.5)),
+                    pgMar.getGutter());
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.0)),
+                    pgMar.getHeader());
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.25)),
+                    pgMar.getFooter());
+        }
+
+        @Test
+        @DisplayName("поля top/bottom/left/right задаются вместе с gutter")
+        void shouldSetMarginsAlongsideGutter() {
+            DocumentContext context = createContext();
+
+            applier.apply(
+                    pageSettings(new GutterSettings(1.0, GutterPosition.LEFT), null),
+                    context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(2.0)),
+                    pgMar.getTop());
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(2.0)),
+                    pgMar.getBottom());
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(3.0)),
+                    pgMar.getLeft());
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.5)),
+                    pgMar.getRight());
+        }
+    }
+
+    // =====================================================================
+    // 2. Отсутствие необязательных настроек
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Отсутствие необязательных настроек")
+    class AbsentOptionalSettings {
+
+        @Test
+        @DisplayName("без gutter — PgMar.gutter не задаётся")
+        void shouldNotSetGutterWhenAbsent() {
+            DocumentContext context = createContext();
+
+            applier.apply(pageSettings(null, null), context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertNotNull(pgMar, "PgMar should be set");
+            assertNull(pgMar.getGutter(),
+                    "gutter should be null when not set");
+        }
+
+        @Test
+        @DisplayName("без headerFooter — PgMar.header и PgMar.footer не задаются")
+        void shouldNotSetHeaderFooterWhenAbsent() {
+            DocumentContext context = createContext();
+
+            applier.apply(pageSettings(null, null), context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertNotNull(pgMar, "PgMar should be set");
+            assertNull(pgMar.getHeader(),
+                    "header should be null when not set");
+            assertNull(pgMar.getFooter(),
+                    "footer should be null when not set");
+        }
+    }
+
+    // =====================================================================
+    // 3. Сохранение существующих полей PgMar
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Сохранение существующих полей PgMar")
+    class PreservingExistingPgMar {
+
+        @Test
+        @DisplayName("существующие header/footer/gutter сохраняются, если не заданы в модели")
+        void shouldPreserveExistingFieldsWhenNotInModel() {
+            DocumentContext context = createContext();
+            ensurePgMar(
+                    context,
+                    BigInteger.valueOf(500),
+                    BigInteger.valueOf(600),
+                    BigInteger.valueOf(700));
+
+            applier.apply(pageSettings(null, null), context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertEquals(BigInteger.valueOf(500), pgMar.getHeader(),
+                    "existing header should be preserved");
+            assertEquals(BigInteger.valueOf(600), pgMar.getFooter(),
+                    "existing footer should be preserved");
+            assertEquals(BigInteger.valueOf(700), pgMar.getGutter(),
+                    "existing gutter should be preserved");
+        }
+
+        @Test
+        @DisplayName("существующие поля обновляются значениями из модели")
+        void shouldOverrideExistingFieldsWhenInModel() {
+            DocumentContext context = createContext();
+            ensurePgMar(
+                    context,
+                    BigInteger.valueOf(500),
+                    BigInteger.valueOf(600),
+                    BigInteger.valueOf(700));
+
+            GutterSettings gutter = new GutterSettings(1.0, GutterPosition.LEFT);
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.5, 2.0, false, false);
+            applier.apply(pageSettings(gutter, headerFooter), context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.0)),
+                    pgMar.getGutter(),
+                    "gutter should be overridden by model value");
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.5)),
+                    pgMar.getHeader(),
+                    "header should be overridden by model value");
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(2.0)),
+                    pgMar.getFooter(),
+                    "footer should be overridden by model value");
+        }
+
+        @Test
+        @DisplayName("поля top/bottom/left/right обновляются из модели")
+        void shouldUpdateMarginsFromModel() {
+            DocumentContext context = createContext();
+            ensurePgMar(
+                    context,
+                    BigInteger.valueOf(500),
+                    BigInteger.valueOf(600),
+                    BigInteger.valueOf(700));
+
+            applier.apply(pageSettings(null, null), context);
+
+            PgMar pgMar = getBodySectPr(context).getPgMar();
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(2.0)),
+                    pgMar.getTop());
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(2.0)),
+                    pgMar.getBottom());
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(3.0)),
+                    pgMar.getLeft());
+            assertEquals(
+                    BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(1.5)),
+                    pgMar.getRight());
+        }
+    }
+}
