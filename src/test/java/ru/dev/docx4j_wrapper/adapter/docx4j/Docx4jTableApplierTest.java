@@ -44,6 +44,7 @@ import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableCellContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
+import ru.dev.docx4j_wrapper.settings.BorderColor;
 import ru.dev.docx4j_wrapper.settings.BorderSize;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
@@ -382,6 +383,92 @@ class Docx4jTableApplierTest {
         assertEquals(BigInteger.valueOf(4), borders.getRight().getSz());
         assertEquals(BigInteger.valueOf(4), borders.getInsideH().getSz());
         assertEquals(BigInteger.valueOf(4), borders.getInsideV().getSz());
+    }
+
+    @Test
+    @DisplayName("Каждая сторона границ получает собственный цвет")
+    void shouldApplyIndividualBorderColors() {
+        BorderColor borderColor = new BorderColor(
+                "FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF");
+
+        TableContent content = new TableBuilder()
+                .borders(true)
+                .borderColor(borderColor)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals("FF0000", borders.getTop().getColor());
+        assertEquals("00FF00", borders.getBottom().getColor());
+        assertEquals("0000FF", borders.getLeft().getColor());
+        assertEquals("FFFF00", borders.getRight().getColor());
+        assertEquals("FF00FF", borders.getInsideH().getColor());
+        assertEquals("00FFFF", borders.getInsideV().getColor());
+    }
+
+    @Test
+    @DisplayName("Без BorderColor включённые границы получают 000000")
+    void shouldUseDefaultBlackColorWhenBorderColorIsNull() {
+        TableContent content = new TableBuilder()
+                .borders(true)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertEquals("000000", borders.getTop().getColor());
+        assertEquals("000000", borders.getBottom().getColor());
+        assertEquals("000000", borders.getLeft().getColor());
+        assertEquals("000000", borders.getRight().getColor());
+        assertEquals("000000", borders.getInsideH().getColor());
+        assertEquals("000000", borders.getInsideV().getColor());
+    }
+
+    @Test
+    @DisplayName("Для отключённых границ (NONE) цвет не устанавливается")
+    void shouldNotSetColorForDisabledBorders() {
+        TableContent content = new TableBuilder()
+                .borders(false)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        assertNull(borders.getTop().getColor());
+        assertNull(borders.getBottom().getColor());
+        assertNull(borders.getLeft().getColor());
+        assertNull(borders.getRight().getColor());
+        assertNull(borders.getInsideH().getColor());
+        assertNull(borders.getInsideV().getColor());
+    }
+
+    @Test
+    @DisplayName("Цвет и толщина применяются одновременно")
+    void shouldApplyBorderColorAndSizeTogether() {
+        BorderSize borderSize = new BorderSize(
+                2.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+        BorderColor borderColor = new BorderColor(
+                "FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF");
+
+        TableContent content = new TableBuilder()
+                .borders(true)
+                .borderSize(borderSize)
+                .borderColor(borderColor)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        TblBorders borders = table.getTblPr().getTblBorders();
+
+        // Верхняя граница: красная, sz=16 (2.0pt * 8).
+        assertEquals("FF0000", borders.getTop().getColor());
+        assertEquals(BigInteger.valueOf(16), borders.getTop().getSz());
+
+        // Остальные стороны: свои цвета, sz=8 (1.0pt * 8).
+        assertEquals("00FF00", borders.getBottom().getColor());
+        assertEquals(BigInteger.valueOf(8), borders.getBottom().getSz());
+        assertEquals("0000FF", borders.getLeft().getColor());
+        assertEquals(BigInteger.valueOf(8), borders.getLeft().getSz());
     }
 
     @Test
