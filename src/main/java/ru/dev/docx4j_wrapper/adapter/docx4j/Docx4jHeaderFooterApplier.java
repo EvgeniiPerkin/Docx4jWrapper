@@ -12,6 +12,7 @@ import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
+import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.Ftr;
 import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.Hdr;
@@ -165,6 +166,32 @@ public final class Docx4jHeaderFooterApplier {
                 mainDocumentPart, sectPr, HdrFtrRef.EVEN);
         addFooterIfPresent(content.getEvenFooter(),
                 mainDocumentPart, sectPr, HdrFtrRef.EVEN);
+
+        applyTitlePg(content, sectPr);
+    }
+
+    /**
+     * Устанавливает {@code w:titlePg} в {@link SectPr}, если задан хотя бы
+     * один FIRST-вариант колонтитула или подвала.
+     *
+     * <p>Флаг {@code w:titlePg} на уровне секции сообщает Word, что первая
+     * страница секции использует отдельные колонтитулы. Без этого флага
+     * ссылки {@code w:headerReference w:type="first"} и
+     * {@code w:footerReference w:type="first"} игнорируются.</p>
+     *
+     * @param content набор колонтитулов и подвалов
+     * @param sectPr   свойства секции
+     */
+    private void applyTitlePg(
+            HeaderFooterContent content,
+            SectPr sectPr) {
+
+        boolean hasFirstPage = content.getFirstPageHeader() != null
+                || content.getFirstPageFooter() != null;
+
+        if (hasFirstPage) {
+            sectPr.setTitlePg(new BooleanDefaultTrue());
+        }
     }
 
     private void addHeaderIfPresent(
