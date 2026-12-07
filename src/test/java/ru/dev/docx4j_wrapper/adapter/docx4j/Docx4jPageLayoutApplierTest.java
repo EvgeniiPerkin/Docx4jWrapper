@@ -6,9 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.math.BigInteger;
 
+import org.docx4j.openpackaging.exceptions.InvalidFormatException;
+import org.docx4j.openpackaging.parts.WordprocessingML.DocumentSettingsPart;
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.Body;
 import org.docx4j.wml.BooleanDefaultTrue;
+import org.docx4j.wml.CTSettings;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.SectPr;
 import org.docx4j.wml.SectPr.PgMar;
@@ -137,6 +140,40 @@ class Docx4jPageLayoutApplierTest {
             body.setSectPr(Context.getWmlObjectFactory().createSectPr());
         }
         body.getSectPr().setTitlePg(new BooleanDefaultTrue());
+    }
+
+    /**
+     * Возвращает текущее значение evenAndOddHeaders из DocumentSettingsPart
+     * (null, если часть или настройка отсутствуют).
+     */
+    private BooleanDefaultTrue getEvenAndOddHeaders(DocumentContext context) {
+        try {
+            DocumentSettingsPart settingsPart =
+                    context.getMainDocumentPart().getDocumentSettingsPart(false);
+            if (settingsPart == null) {
+                return null;
+            }
+            CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+            return settings.getEvenAndOddHeaders();
+        } catch (InvalidFormatException e) {
+            throw new IllegalStateException("Failed to get SettingsPart", e);
+        }
+    }
+
+    /**
+     * Устанавливает существующее включённое evenAndOddHeaders
+     * (имитация загруженного документа).
+     */
+    private void ensureEvenAndOddHeaders(DocumentContext context) {
+        try {
+            DocumentSettingsPart settingsPart =
+                    context.getMainDocumentPart().getDocumentSettingsPart(true);
+            CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+            settings.setEvenAndOddHeaders(new BooleanDefaultTrue());
+        } catch (InvalidFormatException e) {
+            throw new IllegalStateException(
+                    "Failed to get or create SettingsPart", e);
+        }
     }
 
     // =====================================================================
@@ -507,6 +544,70 @@ class Docx4jPageLayoutApplierTest {
             assertNotNull(
                     getBodySectPr(context).getTitlePg(),
                     "existing titlePg should be preserved when flag is false");
+        }
+    }
+
+    // =====================================================================
+    // 6. Чётные/нечётные страницы (w:evenAndOddHeaders)
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Чётные/нечётные страницы (w:evenAndOddHeaders)")
+    class EvenAndOddHeaders {
+
+        @Test
+        @DisplayName("differentOddAndEvenPages = true → evenAndOddHeaders установлен")
+        void shouldSetEvenAndOddHeadersWhenFlagTrue() {
+            DocumentContext context = createContext();
+
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.0, 1.0, false, true);
+            applier.apply(pageSettings(null, headerFooter), context);
+
+            assertNotNull(
+                    getEvenAndOddHeaders(context),
+                    "evenAndOddHeaders should be set when flag is true");
+        }
+
+        @Test
+        @DisplayName("differentOddAndEvenPages = false → evenAndOddHeaders не создаётся")
+        void shouldNotSetEvenAndOddHeadersWhenFlagFalse() {
+            DocumentContext context = createContext();
+
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.0, 1.0, false, false);
+            applier.apply(pageSettings(null, headerFooter), context);
+
+            assertNull(
+                    getEvenAndOddHeaders(context),
+                    "evenAndOddHeaders should be null when flag is false");
+        }
+
+        @Test
+        @DisplayName("headerFooter == null → evenAndOddHeaders не создаётся")
+        void shouldNotSetEvenAndOddHeadersWhenHeaderFooterAbsent() {
+            DocumentContext context = createContext();
+
+            applier.apply(pageSettings(null, null), context);
+
+            assertNull(
+                    getEvenAndOddHeaders(context),
+                    "evenAndOddHeaders should be null when headerFooter is absent");
+        }
+
+        @Test
+        @DisplayName("существующее включённое evenAndOddHeaders сохраняется при differentOddAndEvenPages = false")
+        void shouldPreserveExistingEvenAndOddHeadersWhenFlagFalse() {
+            DocumentContext context = createContext();
+            ensureEvenAndOddHeaders(context);
+
+            HeaderFooterSettings headerFooter =
+                    new HeaderFooterSettings(1.0, 1.0, false, false);
+            applier.apply(pageSettings(null, headerFooter), context);
+
+            assertNotNull(
+                    getEvenAndOddHeaders(context),
+                    "existing evenAndOddHeaders should be preserved when flag is false");
         }
     }
 }
