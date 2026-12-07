@@ -2,6 +2,7 @@ package ru.dev.docx4j_wrapper.builder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.settings.PageSettings;
+import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 
@@ -220,7 +222,126 @@ class PageLayoutBuilderTest {
     }
 
     // =====================================================================
-    // 5. build() — обязательные параметры
+    // 5. gutter() / gutterPosition()
+    // =====================================================================
+
+    @Nested
+    @DisplayName("gutter() / gutterPosition()")
+    class Gutter {
+
+        @Test
+        @DisplayName("gutter создаёт GutterSettings с заданным размером")
+        void shouldCreateGutterSettings() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .gutter(1.5)
+                    .build();
+
+            assertNotNull(settings.getGutter());
+            assertEquals(1.5, settings.getGutter().getSize());
+        }
+
+        @Test
+        @DisplayName("gutter задаёт позицию LEFT по умолчанию")
+        void shouldUseLeftPositionByDefault() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .gutter(1.5)
+                    .build();
+
+            assertEquals(GutterPosition.LEFT, settings.getGutter().getPosition());
+        }
+
+        @Test
+        @DisplayName("gutterPosition после gutter изменяет позицию")
+        void shouldChangePositionAfterGutter() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .gutter(1.5)
+                    .gutterPosition(GutterPosition.TOP)
+                    .build();
+
+            assertEquals(1.5, settings.getGutter().getSize());
+            assertEquals(GutterPosition.TOP, settings.getGutter().getPosition());
+        }
+
+        @Test
+        @DisplayName("gutterPosition до gutter сохраняется и учитывается")
+        void shouldStorePositionBeforeGutter() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .gutterPosition(GutterPosition.TOP)
+                    .gutter(1.5)
+                    .build();
+
+            assertEquals(1.5, settings.getGutter().getSize());
+            assertEquals(GutterPosition.TOP, settings.getGutter().getPosition());
+        }
+
+        @Test
+        @DisplayName("gutterPosition без gutter оставляет gutter == null")
+        void shouldLeaveGutterNullWhenOnlyPositionIsSet() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .gutterPosition(GutterPosition.TOP)
+                    .build();
+
+            assertNull(settings.getGutter());
+        }
+
+        @Test
+        @DisplayName("повторный вызов gutter обновляет размер, позиция сохраняется")
+        void shouldUpdateSizeOnRepeatedGutterCall() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .gutter(1.5)
+                    .gutterPosition(GutterPosition.TOP)
+                    .gutter(2.0)
+                    .build();
+
+            assertEquals(2.0, settings.getGutter().getSize());
+            assertEquals(GutterPosition.TOP, settings.getGutter().getPosition());
+        }
+
+        @Test
+        @DisplayName("gutter с нулевым размером → IllegalArgumentException")
+        void shouldThrowWhenGutterSizeIsZero() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> PageLayoutBuilder.create().gutter(0),
+                    "zero gutter size should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("gutter с отрицательным размером → IllegalArgumentException")
+        void shouldThrowWhenGutterSizeIsNegative() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> PageLayoutBuilder.create().gutter(-1.0),
+                    "negative gutter size should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("gutterPosition(null) → NullPointerException")
+        void shouldThrowWhenGutterPositionIsNull() {
+            assertThrows(NullPointerException.class,
+                    () -> PageLayoutBuilder.create().gutterPosition(null),
+                    "gutterPosition(null) should throw NullPointerException");
+        }
+    }
+
+    // =====================================================================
+    // 6. build() — обязательные параметры
     // =====================================================================
 
     @Nested
@@ -262,7 +383,7 @@ class PageLayoutBuilderTest {
     }
 
     // =====================================================================
-    // 6. Незаданные настройки
+    // 7. Незаданные настройки
     // =====================================================================
 
     @Nested
