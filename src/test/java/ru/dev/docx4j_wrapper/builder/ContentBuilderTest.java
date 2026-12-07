@@ -54,6 +54,7 @@ import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
+import ru.dev.docx4j_wrapper.settings.BorderColor;
 import ru.dev.docx4j_wrapper.settings.BorderSize;
 import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
@@ -1137,6 +1138,78 @@ class ContentBuilderTest {
             assertNotNull(insideV);
             assertEquals(STBorder.SINGLE, insideV.getVal());
             assertEquals(BigInteger.valueOf(48), insideV.getSz());
+        }
+
+        @Test
+        @DisplayName("Цвета границ сохраняются после save/reload")
+        void shouldPreserveBorderColorsAfterReload() throws Exception {
+            // top/bottom/left/insideH — включены с явными цветами,
+            // right — включён без явного цвета (ожидаем 000000),
+            // insideV — отключён (NONE, цвет null).
+            TableContent table = new TableBuilder()
+                    .tableBorders(new TableBorders(
+                            true, true, true, true, true, false))
+                    .borderColor(new BorderColor(
+                            "FF0000", "00FF00", "0000FF", null, "FF00FF", null))
+                    .add(new TableRowBuilder()
+                            .add(new TableCellBuilder()
+                                    .add(new ParagraphBuilder()
+                                            .text("Тестовая ячейка")
+                                            .build())
+                                    .build())
+                            .build())
+                    .build();
+
+            builder.content().add(table);
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            context.getWordPackage().save(output);
+
+            WordprocessingMLPackage reloaded =
+                    WordprocessingMLPackage.load(
+                            new ByteArrayInputStream(output.toByteArray()));
+
+            List<Object> bodyContent = reloaded.getMainDocumentPart()
+                    .getJaxbElement().getBody().getContent();
+
+            Tbl resultTable = (Tbl) XmlUtils.unwrap(bodyContent.get(0));
+            TblPr properties = resultTable.getTblPr();
+            TblBorders borders = properties.getTblBorders();
+
+            assertNotNull(borders);
+
+            // Включённые границы с явными цветами сохраняют их.
+            CTBorder top = borders.getTop();
+            assertNotNull(top);
+            assertEquals(STBorder.SINGLE, top.getVal());
+            assertEquals("FF0000", top.getColor());
+
+            CTBorder bottom = borders.getBottom();
+            assertNotNull(bottom);
+            assertEquals(STBorder.SINGLE, bottom.getVal());
+            assertEquals("00FF00", bottom.getColor());
+
+            CTBorder left = borders.getLeft();
+            assertNotNull(left);
+            assertEquals(STBorder.SINGLE, left.getVal());
+            assertEquals("0000FF", left.getColor());
+
+            // Включённая граница без явного цвета остаётся чёрной.
+            CTBorder right = borders.getRight();
+            assertNotNull(right);
+            assertEquals(STBorder.SINGLE, right.getVal());
+            assertEquals("000000", right.getColor());
+
+            CTBorder insideH = borders.getInsideH();
+            assertNotNull(insideH);
+            assertEquals(STBorder.SINGLE, insideH.getVal());
+            assertEquals("FF00FF", insideH.getColor());
+
+            // Отключённая граница (NONE) не имеет цвета.
+            CTBorder insideV = borders.getInsideV();
+            assertNotNull(insideV);
+            assertEquals(STBorder.NONE, insideV.getVal());
+            assertNull(insideV.getColor());
         }
 
         @Test
