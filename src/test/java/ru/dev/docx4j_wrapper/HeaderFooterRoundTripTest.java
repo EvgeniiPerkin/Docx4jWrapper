@@ -3,6 +3,7 @@ package ru.dev.docx4j_wrapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.File;
@@ -21,6 +22,7 @@ import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
+import org.docx4j.wml.Body;
 import org.docx4j.wml.CTSettings;
 import org.docx4j.wml.CTRel;
 import org.docx4j.wml.FooterReference;
@@ -29,6 +31,7 @@ import org.docx4j.wml.Hdr;
 import org.docx4j.wml.HdrFtrRef;
 import org.docx4j.wml.HeaderReference;
 import org.docx4j.wml.P;
+import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.SectPr;
 import org.docx4j.wml.Tbl;
@@ -48,6 +51,7 @@ import ru.dev.docx4j_wrapper.builder.TableCellBuilder;
 import ru.dev.docx4j_wrapper.builder.TableRowBuilder;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
+import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.MarginSettings;
@@ -394,9 +398,193 @@ class HeaderFooterRoundTripTest {
         }
     }
 
+    @Test
+    @DisplayName("Независимые колонтитулы нескольких секций сохраняются после save/reload")
+    void shouldPreserveIndependentHeadersAndFootersForMultipleSectionsAfterReload(
+            @TempDir Path tempDir) throws Exception {
+
+        // 1. Создаём документ с двумя секциями
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        // Секция 1: таблица в Header и Footer
+        builder.section()
+                .id("section-1")
+                .sectionBreak(SectionBreak.NEXT_PAGE)
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .defaultHeader(new HeaderBuilder()
+                                .add(section1HeaderTable())
+                                .build())
+                        .defaultFooter(new FooterBuilder()
+                                .add(section1FooterTable())
+                                .build())
+                        .build())
+                .apply();
+
+        // Секция 2: другие таблицы в Header и Footer
+        builder.section()
+                .id("section-2")
+                .sectionBreak(SectionBreak.NEXT_PAGE)
+                .pageSettings(pageSettings())
+                .headerFooter(new HeaderFooterBuilder()
+                        .defaultHeader(new HeaderBuilder()
+                                .add(section2HeaderTable())
+                                .build())
+                        .defaultFooter(new FooterBuilder()
+                                .add(section2FooterTable())
+                                .build())
+                        .build())
+                .apply();
+
+        // 2. Сохраняем DOCX
+        File file = tempDir.resolve("multi-section-headers.docx").toFile();
+        context.getWordPackage().save(file);
+
+        // Копия в target/test-docs для визуального просмотра
+        Path targetDir = Path.of("target", "test-docs");
+        Files.createDirectories(targetDir);
+        Files.copy(
+                file.toPath(),
+                targetDir.resolve("multi-section-headers.docx"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        // 3. Загружаем DOCX заново
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+        Body body = mainPart.getJaxbElement().getBody();
+
+        // 4. Находим SectPr обеих секций
+        //    Секция 1: SectPr в PPr абзаца-разрыва
+        //    Секция 2: body.getSectPr()
+        SectPr section1SectPr = findSectionBreakSectPr(body);
+        assertNotNull(section1SectPr,
+                "Section 1 SectPr should be found in section-break paragraph");
+
+        SectPr section2SectPr = body.getSectPr();
+        assertNotNull(section2SectPr,
+                "Section 2 SectPr should be in body.getSectPr()");
+
+        // 5. Проверяем, что ссылки ведут к разным частям
+        HeaderReference sec1HeaderRef = findReference(
+                section1SectPr, HdrFtrRef.DEFAULT, HeaderReference.class);
+        HeaderReference sec2HeaderRef = findReference(
+                section2SectPr, HdrFtrRef.DEFAULT, HeaderReference.class);
+        assertNotNull(sec1HeaderRef, "Section 1 should have DEFAULT HeaderReference");
+        assertNotNull(sec2HeaderRef, "Section 2 should have DEFAULT HeaderReference");
+
+        Part sec1HeaderPart = resolveReference(mainPart, sec1HeaderRef.getId());
+        Part sec2HeaderPart = resolveReference(mainPart, sec2HeaderRef.getId());
+
+        assertNotEquals(
+                sec1HeaderPart.getPartName(),
+                sec2HeaderPart.getPartName(),
+                "Sections should reference different HeaderParts");
+
+        FooterReference sec1FooterRef = findReference(
+                section1SectPr, HdrFtrRef.DEFAULT, FooterReference.class);
+        FooterReference sec2FooterRef = findReference(
+                section2SectPr, HdrFtrRef.DEFAULT, FooterReference.class);
+        assertNotNull(sec1FooterRef, "Section 1 should have DEFAULT FooterReference");
+        assertNotNull(sec2FooterRef, "Section 2 should have DEFAULT FooterReference");
+
+        Part sec1FooterPart = resolveReference(mainPart, sec1FooterRef.getId());
+        Part sec2FooterPart = resolveReference(mainPart, sec2FooterRef.getId());
+
+        assertNotEquals(
+                sec1FooterPart.getPartName(),
+                sec2FooterPart.getPartName(),
+                "Sections should reference different FooterParts");
+
+        // 6. Проверяем текст таблиц каждой секции
+        //    Секция 1 Header
+        Hdr sec1Hdr = ((HeaderPart) sec1HeaderPart).getJaxbElement();
+        Tbl sec1HeaderTbl = findTable(sec1Hdr.getContent());
+        assertNotNull(sec1HeaderTbl, "Section 1 Header should contain a table");
+        assertEquals(
+                List.of("S1H-A", "S1H-B"),
+                extractCellTexts(sec1HeaderTbl),
+                "Section 1 Header table text should be preserved");
+
+        //    Секция 2 Header
+        Hdr sec2Hdr = ((HeaderPart) sec2HeaderPart).getJaxbElement();
+        Tbl sec2HeaderTbl = findTable(sec2Hdr.getContent());
+        assertNotNull(sec2HeaderTbl, "Section 2 Header should contain a table");
+        assertEquals(
+                List.of("S2H-A", "S2H-B"),
+                extractCellTexts(sec2HeaderTbl),
+                "Section 2 Header table text should be preserved");
+
+        //    Секция 1 Footer
+        Ftr sec1Ftr = ((FooterPart) sec1FooterPart).getJaxbElement();
+        Tbl sec1FooterTbl = findTable(sec1Ftr.getContent());
+        assertNotNull(sec1FooterTbl, "Section 1 Footer should contain a table");
+        assertEquals(
+                List.of("S1F-A", "S1F-B"),
+                extractCellTexts(sec1FooterTbl),
+                "Section 1 Footer table text should be preserved");
+
+        //    Секция 2 Footer
+        Ftr sec2Ftr = ((FooterPart) sec2FooterPart).getJaxbElement();
+        Tbl sec2FooterTbl = findTable(sec2Ftr.getContent());
+        assertNotNull(sec2FooterTbl, "Section 2 Footer should contain a table");
+        assertEquals(
+                List.of("S2F-A", "S2F-B"),
+                extractCellTexts(sec2FooterTbl),
+                "Section 2 Footer table text should be preserved");
+    }
+
     // ---------------------------------------------------------------------
     // Helpers: построение содержимого
     // ---------------------------------------------------------------------
+
+    private TableContent section1HeaderTable() {
+        return new TableBuilder()
+                .borders(true)
+                .add(new TableRowBuilder()
+                        .add(new TableCellBuilder()
+                                .add(paragraph("S1H-A")).build())
+                        .add(new TableCellBuilder()
+                                .add(paragraph("S1H-B")).build())
+                        .build())
+                .build();
+    }
+
+    private TableContent section1FooterTable() {
+        return new TableBuilder()
+                .borders(true)
+                .add(new TableRowBuilder()
+                        .add(new TableCellBuilder()
+                                .add(paragraph("S1F-A")).build())
+                        .add(new TableCellBuilder()
+                                .add(paragraph("S1F-B")).build())
+                        .build())
+                .build();
+    }
+
+    private TableContent section2HeaderTable() {
+        return new TableBuilder()
+                .borders(true)
+                .add(new TableRowBuilder()
+                        .add(new TableCellBuilder()
+                                .add(paragraph("S2H-A")).build())
+                        .add(new TableCellBuilder()
+                                .add(paragraph("S2H-B")).build())
+                        .build())
+                .build();
+    }
+
+    private TableContent section2FooterTable() {
+        return new TableBuilder()
+                .borders(true)
+                .add(new TableRowBuilder()
+                        .add(new TableCellBuilder()
+                                .add(paragraph("S2F-A")).build())
+                        .add(new TableCellBuilder()
+                                .add(paragraph("S2F-B")).build())
+                        .build())
+                .build();
+    }
 
     private TableContent headerTable() {
         return new TableBuilder()
@@ -519,6 +707,23 @@ class HeaderFooterRoundTripTest {
             }
         }
         return sb.toString();
+    }
+
+    /**
+     * Находит SectPr секции-разрыва в содержимом body.
+     * Возвращает первый найденный SectPr из PPr абзаца.
+     */
+    private SectPr findSectionBreakSectPr(Body body) {
+        for (Object element : body.getContent()) {
+            Object unwrapped = XmlUtils.unwrap(element);
+            if (unwrapped instanceof P p) {
+                PPr pPr = p.getPPr();
+                if (pPr != null && pPr.getSectPr() != null) {
+                    return pPr.getSectPr();
+                }
+            }
+        }
+        return null;
     }
 
     /**
