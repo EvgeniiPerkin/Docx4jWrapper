@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -341,7 +342,168 @@ class PageLayoutBuilderTest {
     }
 
     // =====================================================================
-    // 6. build() — обязательные параметры
+    // 6. headerMargin() / footerMargin() / флаги колонтитулов
+    // =====================================================================
+
+    @Nested
+    @DisplayName("headerMargin() / footerMargin() / флаги колонтитулов")
+    class HeaderFooter {
+
+        @Test
+        @DisplayName("headerMargin создаёт HeaderFooterSettings с заданным отступом")
+        void shouldCreateHeaderFooterSettingsWithHeaderMargin() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .headerMargin(1.0)
+                    .build();
+
+            assertNotNull(settings.getHeaderFooter());
+            assertEquals(1.0, settings.getHeaderFooter().getHeaderMargin());
+        }
+
+        @Test
+        @DisplayName("headerMargin задаёт footerMargin по умолчанию 1.27 и флаги false")
+        void shouldApplyDefaultsWhenOnlyHeaderMarginIsSet() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .headerMargin(1.0)
+                    .build();
+
+            assertEquals(1.27, settings.getHeaderFooter().getFooterMargin());
+            assertFalse(settings.getHeaderFooter().isDifferentFirstPage());
+            assertFalse(settings.getHeaderFooter().isDifferentOddAndEvenPages());
+        }
+
+        @Test
+        @DisplayName("footerMargin создаёт HeaderFooterSettings с заданным отступом")
+        void shouldCreateHeaderFooterSettingsWithFooterMargin() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .footerMargin(2.0)
+                    .build();
+
+            assertNotNull(settings.getHeaderFooter());
+            assertEquals(2.0, settings.getHeaderFooter().getFooterMargin());
+            assertEquals(1.27, settings.getHeaderFooter().getHeaderMargin());
+        }
+
+        @Test
+        @DisplayName("differentFirstPage(true) создаёт модель с флагом true")
+        void shouldCreateHeaderFooterSettingsWithDifferentFirstPage() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .differentFirstPage(true)
+                    .build();
+
+            assertNotNull(settings.getHeaderFooter());
+            assertTrue(settings.getHeaderFooter().isDifferentFirstPage());
+            assertEquals(1.27, settings.getHeaderFooter().getHeaderMargin());
+            assertEquals(1.27, settings.getHeaderFooter().getFooterMargin());
+            assertFalse(settings.getHeaderFooter().isDifferentOddAndEvenPages());
+        }
+
+        @Test
+        @DisplayName("differentOddAndEvenPages(true) создаёт модель с флагом true")
+        void shouldCreateHeaderFooterSettingsWithDifferentOddAndEvenPages() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .differentOddAndEvenPages(true)
+                    .build();
+
+            assertNotNull(settings.getHeaderFooter());
+            assertTrue(settings.getHeaderFooter().isDifferentOddAndEvenPages());
+            assertEquals(1.27, settings.getHeaderFooter().getHeaderMargin());
+            assertEquals(1.27, settings.getHeaderFooter().getFooterMargin());
+            assertFalse(settings.getHeaderFooter().isDifferentFirstPage());
+        }
+
+        @Test
+        @DisplayName("differentFirstPage(false) создаёт модель с флагом false")
+        void shouldCreateHeaderFooterSettingsWithFalseFlag() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .differentFirstPage(false)
+                    .build();
+
+            assertNotNull(settings.getHeaderFooter());
+            assertFalse(settings.getHeaderFooter().isDifferentFirstPage());
+        }
+
+        @Test
+        @DisplayName("повторный вызов headerMargin обновляет значение")
+        void shouldUpdateHeaderMarginOnRepeatedCall() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .headerMargin(1.0)
+                    .headerMargin(1.5)
+                    .build();
+
+            assertEquals(1.5, settings.getHeaderFooter().getHeaderMargin());
+        }
+
+        @Test
+        @DisplayName("повторный вызов differentFirstPage обновляет значение")
+        void shouldUpdateDifferentFirstPageOnRepeatedCall() {
+            PageSettings settings = PageLayoutBuilder.create()
+                    .format(PageFormat.A4)
+                    .orientation(Orientation.PORTRAIT)
+                    .margins(2.0, 2.0, 2.0, 2.0)
+                    .differentFirstPage(true)
+                    .differentFirstPage(false)
+                    .build();
+
+            assertFalse(settings.getHeaderFooter().isDifferentFirstPage());
+        }
+
+        @Test
+        @DisplayName("headerMargin с нулевым значением → IllegalArgumentException")
+        void shouldThrowWhenHeaderMarginIsZero() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> PageLayoutBuilder.create().headerMargin(0),
+                    "zero header margin should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("headerMargin с отрицательным значением → IllegalArgumentException")
+        void shouldThrowWhenHeaderMarginIsNegative() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> PageLayoutBuilder.create().headerMargin(-1.0),
+                    "negative header margin should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("footerMargin с нулевым значением → IllegalArgumentException")
+        void shouldThrowWhenFooterMarginIsZero() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> PageLayoutBuilder.create().footerMargin(0),
+                    "zero footer margin should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("footerMargin с отрицательным значением → IllegalArgumentException")
+        void shouldThrowWhenFooterMarginIsNegative() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> PageLayoutBuilder.create().footerMargin(-1.0),
+                    "negative footer margin should throw IllegalArgumentException");
+        }
+    }
+
+    // =====================================================================
+    // 7. build() — обязательные параметры
     // =====================================================================
 
     @Nested
@@ -383,7 +545,7 @@ class PageLayoutBuilderTest {
     }
 
     // =====================================================================
-    // 7. Незаданные настройки
+    // 8. Незаданные настройки
     // =====================================================================
 
     @Nested
