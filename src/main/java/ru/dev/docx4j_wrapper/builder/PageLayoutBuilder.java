@@ -13,6 +13,7 @@ import ru.dev.docx4j_wrapper.settings.enums.BorderStyle;
 import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+import ru.dev.docx4j_wrapper.settings.enums.VerticalAlignment;
 
 /*
     Пример использования:
@@ -37,6 +38,7 @@ public final class PageLayoutBuilder {
     private Boolean differentFirstPage;
     private Boolean differentOddAndEvenPages;
     private BorderSettings border;
+    private VerticalAlignment verticalAlignment;
 
     private PageLayoutBuilder() {
     }
@@ -224,6 +226,15 @@ public final class PageLayoutBuilder {
     }
 
     /**
+     * Задаёт вертикальное выравнивание текста на странице.
+     */
+    public PageLayoutBuilder verticalAlignment(VerticalAlignment alignment) {
+        this.verticalAlignment = Objects.requireNonNull(
+                alignment, "VerticalAlignment must not be null");
+        return this;
+    }
+
+    /**
      * Создаёт модель настроек страницы.
      *
      * <p>Формат страницы в модели берётся из заданного размера —
@@ -274,6 +285,6 @@ public final class PageLayoutBuilder {
             gutter,
             headerFooter,
             border,
-            null);
+            verticalAlignment);
     }
 }
