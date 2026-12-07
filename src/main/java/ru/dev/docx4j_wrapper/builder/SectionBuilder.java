@@ -43,6 +43,13 @@ public final class SectionBuilder {
         return this;
     }
 
+    /**
+     * Задаёт набор колонтитулов и колонтитульных полей для секции.
+     *
+     * <p>Независимые варианты (FIRST/DEFAULT/EVEN) определяются
+     * содержимым {@link HeaderFooterContent}. Если вариант не задан
+     * ({@code null}), соответствующий колонтитул не создаётся.</p>
+     */
     public SectionBuilder headerFooter(HeaderFooterContent content) {
         this.headerFooterContent = Objects.requireNonNull(
                 content, "HeaderFooterContent must not be null");
