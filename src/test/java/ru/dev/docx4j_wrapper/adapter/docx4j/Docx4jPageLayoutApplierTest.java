@@ -96,6 +96,23 @@ class Docx4jPageLayoutApplierTest {
     }
 
     /**
+     * Создаёт PageSettings с заданным mirrorMargins
+     * (остальные настройки — стандартные).
+     */
+    private PageSettings pageSettingsWithMirrorMargins(boolean mirrorMargins) {
+        return new PageSettings(
+                PageFormat.A4,
+                Orientation.PORTRAIT,
+                new PageSizeSettings(PageFormat.A4, 21.0, 29.7),
+                new MarginSettings(2.0, 2.0, 3.0, 1.5, mirrorMargins),
+                null, // gutter
+                null, // headerFooter
+                null, // border
+                null  // verticalAlignment
+        );
+    }
+
+    /**
      * Гарантирует наличие PgMar в body.SectPr и задаёт в нём
      * существующие значения (имитация загруженного документа).
      */
@@ -170,6 +187,40 @@ class Docx4jPageLayoutApplierTest {
                     context.getMainDocumentPart().getDocumentSettingsPart(true);
             CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
             settings.setEvenAndOddHeaders(new BooleanDefaultTrue());
+        } catch (InvalidFormatException e) {
+            throw new IllegalStateException(
+                    "Failed to get or create SettingsPart", e);
+        }
+    }
+
+    /**
+     * Возвращает текущее значение mirrorMargins из DocumentSettingsPart
+     * (null, если часть или настройка отсутствуют).
+     */
+    private BooleanDefaultTrue getMirrorMargins(DocumentContext context) {
+        try {
+            DocumentSettingsPart settingsPart =
+                    context.getMainDocumentPart().getDocumentSettingsPart(false);
+            if (settingsPart == null) {
+                return null;
+            }
+            CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+            return settings.getMirrorMargins();
+        } catch (InvalidFormatException e) {
+            throw new IllegalStateException("Failed to get SettingsPart", e);
+        }
+    }
+
+    /**
+     * Устанавливает существующее включённое mirrorMargins
+     * (имитация загруженного документа).
+     */
+    private void ensureMirrorMargins(DocumentContext context) {
+        try {
+            DocumentSettingsPart settingsPart =
+                    context.getMainDocumentPart().getDocumentSettingsPart(true);
+            CTSettings settings = (CTSettings) settingsPart.getJaxbElement();
+            settings.setMirrorMargins(new BooleanDefaultTrue());
         } catch (InvalidFormatException e) {
             throw new IllegalStateException(
                     "Failed to get or create SettingsPart", e);
@@ -608,6 +659,55 @@ class Docx4jPageLayoutApplierTest {
             assertNotNull(
                     getEvenAndOddHeaders(context),
                     "existing evenAndOddHeaders should be preserved when flag is false");
+        }
+    }
+
+    // =====================================================================
+    // 7. Зеркальные поля (w:mirrorMargins)
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Зеркальные поля (w:mirrorMargins)")
+    class MirrorMargins {
+
+        @Test
+        @DisplayName("mirrorMargins = true → w:mirrorMargins установлен")
+        void shouldSetMirrorMarginsWhenFlagTrue() {
+            DocumentContext context = createContext();
+
+            applier.apply(
+                    pageSettingsWithMirrorMargins(true), context);
+
+            assertNotNull(
+                    getMirrorMargins(context),
+                    "mirrorMargins should be set when flag is true");
+        }
+
+        @Test
+        @DisplayName("mirrorMargins = false → w:mirrorMargins не создаётся")
+        void shouldNotSetMirrorMarginsWhenFlagFalse() {
+            DocumentContext context = createContext();
+
+            applier.apply(
+                    pageSettingsWithMirrorMargins(false), context);
+
+            assertNull(
+                    getMirrorMargins(context),
+                    "mirrorMargins should be null when flag is false");
+        }
+
+        @Test
+        @DisplayName("существующее включённое mirrorMargins сохраняется при mirrorMargins = false")
+        void shouldPreserveExistingMirrorMarginsWhenFlagFalse() {
+            DocumentContext context = createContext();
+            ensureMirrorMargins(context);
+
+            applier.apply(
+                    pageSettingsWithMirrorMargins(false), context);
+
+            assertNotNull(
+                    getMirrorMargins(context),
+                    "existing mirrorMargins should be preserved when flag is false");
         }
     }
 }
