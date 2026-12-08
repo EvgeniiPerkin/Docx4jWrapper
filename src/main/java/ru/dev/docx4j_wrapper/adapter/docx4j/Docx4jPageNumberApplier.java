@@ -2,9 +2,12 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import java.math.BigInteger;
 import java.net.URI;
+import java.util.List;
 import java.util.Objects;
 
 import jakarta.xml.bind.JAXBElement;
+
+import org.docx4j.XmlUtils;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.openpackaging.parts.Part;
@@ -89,11 +92,14 @@ public class Docx4jPageNumberApplier {
      * новая часть, регистрируется в пакете и добавляется ссылка DEFAULT-типа.
      * Существующие абзацы не удаляются и не изменяются.</p>
      *
+     * <p>Метод идемпотентен: перед добавлением проверяется, не содержит ли
+     * целевая часть уже поле {@code PAGE} (по инструкции {@code w:instrText}
+     * со значением {@code PAGE}, а не по обычному тексту). Если поле уже есть,
+     * второе не добавляется — повторное применение настроек не создаёт
+     * дублирующее поле.</p>
+     *
      * <p>Если нумерация отключена ({@code enabled == false}), метод ничего
      * не делает.</p>
-     *
-     * <p>Выравнивание абзаца с полем не устанавливается — это отдельная
-     * итерация.</p>
      *
      * @param settings         модель нумерации страниц; не может быть {@code null}
      * @param mainDocumentPart основная часть документа; не может быть {@code null}
@@ -117,16 +123,88 @@ public class Docx4jPageNumberApplier {
                 settings.getPosition(),
                 "PageNumberPosition must not be null");
 
-        P fieldParagraph = createPageNumberFieldParagraph();
-        applyAlignment(fieldParagraph, position);
-
         if (isHeaderPosition(position)) {
             HeaderPart part = getOrCreateDefaultHeaderPart(mainDocumentPart, sectPr);
-            part.getJaxbElement().getContent().add(fieldParagraph);
+            addPageNumberFieldIfAbsent(part.getJaxbElement().getContent(), position);
         } else {
             FooterPart part = getOrCreateDefaultFooterPart(mainDocumentPart, sectPr);
-            part.getJaxbElement().getContent().add(fieldParagraph);
+            addPageNumberFieldIfAbsent(part.getJaxbElement().getContent(), position);
         }
+    }
+
+    /**
+     * Добавляет абзац с полем {@code PAGE}, если в содержимом ещё нет поля.
+     *
+     * <p>Если поле {@code PAGE} уже присутствует, ничего не добавляется —
+     * повторное применение настроек не создаёт дублирующее поле.
+     * Существующие абзацы и поля не удаляются и не изменяются.</p>
+     *
+     * @param content  содержимое части ({@code w:hdr} или {@code w:ftr})
+     * @param position позиция нумерации (определяет выравнивание абзаца)
+     */
+    private void addPageNumberFieldIfAbsent(List<Object> content, PageNumberPosition position) {
+        if (containsPageField(content)) {
+            return;
+        }
+
+        P fieldParagraph = createPageNumberFieldParagraph();
+        applyAlignment(fieldParagraph, position);
+        content.add(fieldParagraph);
+    }
+
+    /**
+     * Проверяет, содержит ли содержимое части поле {@code PAGE}.
+     *
+     * <p>Поиск идёт по инструкции поля: элементу {@code w:instrText} со
+     * значением {@code PAGE} (без учёта пробелов). Обычный текст {@code PAGE}
+     * в элементе {@code w:t} полем не считается.</p>
+     *
+     * @param content содержимое части ({@code w:hdr} или {@code w:ftr})
+     * @return {@code true}, если найдено поле {@code PAGE}
+     */
+    private boolean containsPageField(List<Object> content) {
+        for (Object element : content) {
+            Object unwrapped = XmlUtils.unwrap(element);
+            if (unwrapped instanceof P paragraph && paragraphHasPageField(paragraph)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Проверяет, содержит ли абзац run с инструкцией поля {@code PAGE}.
+     */
+    private boolean paragraphHasPageField(P paragraph) {
+        for (Object element : paragraph.getContent()) {
+            Object unwrapped = XmlUtils.unwrap(element);
+            if (unwrapped instanceof R run && runHasPageFieldInstruction(run)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Проверяет, содержит ли run инструкцию поля {@code PAGE}.
+     *
+     * <p>Инструкция поля — это элемент {@code w:instrText} (в модели docx4j
+     * — {@code JAXBElement} с именем {@code instrText}), а не обычный текст
+     * {@code w:t}. Поэтому абзац с текстом {@code "PAGE"} без поля не
+     * распознаётся как поле.</p>
+     */
+    private boolean runHasPageFieldInstruction(R run) {
+        for (Object element : run.getContent()) {
+            if (element instanceof JAXBElement<?> jaxbElement
+                    && jaxbElement.getName() != null
+                    && "instrText".equals(jaxbElement.getName().getLocalPart())
+                    && jaxbElement.getValue() instanceof Text text
+                    && text.getValue() != null
+                    && "PAGE".equals(text.getValue().trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

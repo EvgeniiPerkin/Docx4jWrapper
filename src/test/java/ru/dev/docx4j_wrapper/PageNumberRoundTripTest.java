@@ -17,12 +17,14 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.PartName;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
 import org.docx4j.wml.CTPageNumber;
 import org.docx4j.wml.FldChar;
 import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.HdrFtrRef;
+import org.docx4j.wml.HeaderReference;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.NumberFormat;
@@ -35,6 +37,8 @@ import org.docx4j.wml.Text;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import ru.dev.docx4j_wrapper.builder.DocumentBuilder;
 import ru.dev.docx4j_wrapper.builder.PageNumberBuilder;
@@ -173,6 +177,68 @@ class PageNumberRoundTripTest {
                 "Element 4 should be FldChar END");
     }
 
+    @ParameterizedTest
+    @EnumSource(PageNumberPosition.class)
+    @DisplayName("Все 6 позиций: поле PAGE сохраняется после save/reload")
+    void allPositions_preservedAfterReload(PageNumberPosition position, @TempDir Path tempDir)
+            throws Exception {
+
+        // 1. Создаём документ через публичный API
+        DocumentContext context = DocumentFactory.create();
+        DocumentBuilder builder = new DocumentBuilder(context);
+
+        PageNumberSettings pageNumber = PageNumberBuilder.create()
+                .enabled(true)
+                .startFrom(1)
+                .format(PageNumberFormat.DECIMAL)
+                .position(position)
+                .build();
+
+        builder.section()
+                .id("section-1")
+                .pageSettings(pageSettingsWithPageNumber(pageNumber))
+                .apply();
+
+        // 2. Сохраняем DOCX
+        File file = tempDir.resolve(
+                "page-number-" + position.name().toLowerCase() + ".docx").toFile();
+        context.getWordPackage().save(file);
+
+        // 3. Загружаем DOCX заново
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file);
+        MainDocumentPart mainPart = reloaded.getMainDocumentPart();
+        SectPr sectPr = mainPart.getJaxbElement().getBody().getSectPr();
+
+        // 4. Находим DEFAULT-часть (колонтитул или подвал)
+        boolean isHeader = isHeaderPosition(position);
+        Part part;
+        if (isHeader) {
+            HeaderReference ref = findHeaderReference(sectPr, HdrFtrRef.DEFAULT);
+            assertNotNull(ref, "DEFAULT HeaderReference should be present after reload");
+            part = resolveReference(mainPart, ref.getId());
+            assertInstanceOf(HeaderPart.class, part, "Should resolve to HeaderPart");
+        } else {
+            FooterReference ref = findFooterReference(sectPr, HdrFtrRef.DEFAULT);
+            assertNotNull(ref, "DEFAULT FooterReference should be present after reload");
+            part = resolveReference(mainPart, ref.getId());
+            assertInstanceOf(FooterPart.class, part, "Should resolve to FooterPart");
+        }
+
+        // 5. Находим абзац с полем PAGE
+        P fieldParagraph = findPageFieldParagraph(part);
+        assertNotNull(fieldParagraph,
+                "PAGE field paragraph should be present in "
+                        + (isHeader ? "HeaderPart" : "FooterPart") + " after reload");
+
+        // 6. Проверяем выравнивание
+        PPr pPr = fieldParagraph.getPPr();
+        assertNotNull(pPr, "PPr should be present on PAGE field paragraph");
+        Jc jc = pPr.getJc();
+        assertNotNull(jc, "Jc should be present on PAGE field paragraph");
+        assertEquals(expectedJc(position), jc.getVal(),
+                "PAGE field paragraph should have " + expectedJc(position) + " alignment");
+    }
+
     // ---------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------
@@ -196,6 +262,48 @@ class PageNumberRoundTripTest {
                 .filter(r -> r instanceof FooterReference)
                 .map(r -> (FooterReference) r)
                 .filter(r -> r.getType() == type)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private HeaderReference findHeaderReference(SectPr sectPr, HdrFtrRef type) {
+        return sectPr.getEGHdrFtrReferences().stream()
+                .filter(r -> r instanceof HeaderReference)
+                .map(r -> (HeaderReference) r)
+                .filter(r -> r.getType() == type)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean isHeaderPosition(PageNumberPosition position) {
+        return position.name().startsWith("HEADER");
+    }
+
+    private JcEnumeration expectedJc(PageNumberPosition position) {
+        return switch (position) {
+            case FOOTER_LEFT, HEADER_LEFT -> JcEnumeration.LEFT;
+            case FOOTER_CENTER, HEADER_CENTER -> JcEnumeration.CENTER;
+            case FOOTER_RIGHT, HEADER_RIGHT -> JcEnumeration.RIGHT;
+        };
+    }
+
+    /**
+     * Находит абзац с полем PAGE в части колонтитула или подвала.
+     */
+    private P findPageFieldParagraph(Part part) {
+        List<Object> content;
+        if (part instanceof FooterPart footerPart) {
+            content = footerPart.getJaxbElement().getContent();
+        } else if (part instanceof HeaderPart headerPart) {
+            content = headerPart.getJaxbElement().getContent();
+        } else {
+            return null;
+        }
+        return content.stream()
+                .map(XmlUtils::unwrap)
+                .filter(e -> e instanceof P)
+                .map(e -> (P) e)
+                .filter(this::hasPageField)
                 .findFirst()
                 .orElse(null);
     }

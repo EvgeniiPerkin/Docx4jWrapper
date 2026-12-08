@@ -1087,10 +1087,10 @@ class Docx4jSectionApplierTest {
     }
 
     @Test
-    void applyFirstSection_pageNumberAppliedTwice_createsDuplicateField() {
-        // Ограничение: повторное применение нумерации к той же секции
-        // создаёт дублирующее поле PAGE. Это зафиксировано как известное
-        // ограничение — applier не идемпотентен для applyPageNumberField.
+    void applyFirstSection_pageNumberAppliedTwice_doesNotCreateDuplicateField() {
+        // Повторное применение нумерации к той же секции не создаёт
+        // дублирующее поле PAGE: applier проверяет наличие существующего
+        // поля перед добавлением.
         DocumentContext context = createContext();
         MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
 
@@ -1113,13 +1113,13 @@ class Docx4jSectionApplierTest {
         FooterPart footerPart = (FooterPart) resolveReference(mainDocumentPart, footerRef.getId());
         List<Object> footerContent = footerPart.getJaxbElement().getContent();
 
-        // Должно быть 2 абзаца с полем PAGE (дубликат)
+        // Должно остаться ровно 1 абзац с полем PAGE (без дубликата)
         long pageFieldCount = footerContent.stream()
                 .filter(e -> e instanceof P)
                 .map(e -> (P) e)
                 .filter(this::hasPageField)
                 .count();
-        assertEquals(2, pageFieldCount,
-                "Known limitation: re-applying creates duplicate PAGE fields");
+        assertEquals(1, pageFieldCount,
+                "Re-applying should NOT create a duplicate PAGE field");
     }
 }
