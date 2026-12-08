@@ -20,6 +20,7 @@ import org.docx4j.jaxb.Context;
 import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.PartName;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
 import org.docx4j.wml.CTPageNumber;
@@ -28,9 +29,12 @@ import org.docx4j.wml.Ftr;
 import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.HdrFtrRef;
 import org.docx4j.wml.HeaderReference;
+import org.docx4j.wml.Jc;
+import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.NumberFormat;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.P;
+import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.SectPr;
 import org.docx4j.wml.STFldCharType;
@@ -462,6 +466,56 @@ class Docx4jPageNumberApplierTest {
                 assertEquals(1, partNames("/word/footer").size());
                 assertTrue(partNames("/word/header").isEmpty());
             }
+        }
+
+        @ParameterizedTest
+        @EnumSource(PageNumberPosition.class)
+        @DisplayName("Выравнивание абзаца PAGE соответствует позиции")
+        void alignmentMatchesPosition(PageNumberPosition position) {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, position),
+                    mainDocumentPart, sectPr);
+
+            P fieldParagraph = getFieldParagraph(position);
+            assertNotNull(fieldParagraph, "Field paragraph should be present");
+
+            PPr pPr = fieldParagraph.getPPr();
+            assertNotNull(pPr, "PPr should be present");
+
+            Jc jc = pPr.getJc();
+            assertNotNull(jc, "Jc should be present");
+
+            JcEnumeration expected = expectedJc(position);
+            assertEquals(expected, jc.getVal(),
+                    "Jc should match position " + position);
+        }
+
+        private P getFieldParagraph(PageNumberPosition position) {
+            if (position.name().startsWith("HEADER")) {
+                HeaderReference ref = findDefaultHeaderReference();
+                if (ref == null) return null;
+                return ((HeaderPart) resolveReference(ref.getId()))
+                        .getJaxbElement().getContent().stream()
+                        .filter(e -> e instanceof P)
+                        .map(e -> (P) e)
+                        .findFirst().orElse(null);
+            } else {
+                FooterReference ref = findDefaultFooterReference();
+                if (ref == null) return null;
+                return ((FooterPart) resolveReference(ref.getId()))
+                        .getJaxbElement().getContent().stream()
+                        .filter(e -> e instanceof P)
+                        .map(e -> (P) e)
+                        .findFirst().orElse(null);
+            }
+        }
+
+        private JcEnumeration expectedJc(PageNumberPosition position) {
+            return switch (position) {
+                case FOOTER_LEFT, HEADER_LEFT -> JcEnumeration.LEFT;
+                case FOOTER_CENTER, HEADER_CENTER -> JcEnumeration.CENTER;
+                case FOOTER_RIGHT, HEADER_RIGHT -> JcEnumeration.RIGHT;
+            };
         }
     }
 }
