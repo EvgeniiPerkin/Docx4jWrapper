@@ -19,9 +19,12 @@ import org.docx4j.wml.FldChar;
 import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.HdrFtrRef;
 import org.docx4j.wml.HeaderReference;
+import org.docx4j.wml.Jc;
+import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.NumberFormat;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.P;
+import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.SectPr;
 import org.docx4j.wml.STFldCharType;
@@ -115,6 +118,7 @@ public class Docx4jPageNumberApplier {
                 "PageNumberPosition must not be null");
 
         P fieldParagraph = createPageNumberFieldParagraph();
+        applyAlignment(fieldParagraph, position);
 
         if (isHeaderPosition(position)) {
             HeaderPart part = getOrCreateDefaultHeaderPart(mainDocumentPart, sectPr);
@@ -291,5 +295,33 @@ public class Docx4jPageNumberApplier {
         text.setValue(value);
         text.setSpace("preserve");
         return factory.createRT(text);
+    }
+
+    /**
+     * Устанавливает выравнивание абзаца с полем {@code PAGE}.
+     *
+     * <p>Выравнивание определяется по {@link PageNumberPosition}:
+     * {@code *_LEFT} → {@code LEFT}, {@code *_CENTER} → {@code CENTER},
+     * {@code *_RIGHT} → {@code RIGHT}.</p>
+     */
+    private void applyAlignment(P paragraph, PageNumberPosition position) {
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        PPr pPr = factory.createPPr();
+        Jc jc = factory.createJc();
+        jc.setVal(toJcEnumeration(position));
+        pPr.setJc(jc);
+        paragraph.setPPr(pPr);
+    }
+
+    /**
+     * Преобразует {@link PageNumberPosition} в {@link JcEnumeration}.
+     */
+    private JcEnumeration toJcEnumeration(PageNumberPosition position) {
+        return switch (position) {
+            case FOOTER_LEFT, HEADER_LEFT -> JcEnumeration.LEFT;
+            case FOOTER_CENTER, HEADER_CENTER -> JcEnumeration.CENTER;
+            case FOOTER_RIGHT, HEADER_RIGHT -> JcEnumeration.RIGHT;
+        };
     }
 }
