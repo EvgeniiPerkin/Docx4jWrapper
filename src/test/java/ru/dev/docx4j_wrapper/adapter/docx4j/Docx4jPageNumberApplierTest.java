@@ -352,7 +352,7 @@ class Docx4jPageNumberApplierTest {
             assertEquals(1, paragraph.getContent().size(), "Should have 1 run");
 
             R run = assertInstanceOf(R.class, paragraph.getContent().get(0));
-            assertEquals(4, run.getContent().size(), "Run should have 4 elements");
+            assertEquals(5, run.getContent().size(), "Run should have 5 elements");
 
             FldChar begin = assertInstanceOf(FldChar.class, run.getContent().get(0));
             assertEquals(STFldCharType.BEGIN, begin.getFldCharType());
@@ -365,7 +365,12 @@ class Docx4jPageNumberApplierTest {
             FldChar separate = assertInstanceOf(FldChar.class, run.getContent().get(2));
             assertEquals(STFldCharType.SEPARATE, separate.getFldCharType());
 
-            FldChar end = assertInstanceOf(FldChar.class, run.getContent().get(3));
+            Object resultElement = run.getContent().get(3);
+            assertInstanceOf(JAXBElement.class, resultElement);
+            Text result = (Text) ((JAXBElement<?>) resultElement).getValue();
+            assertEquals("1", result.getValue());
+
+            FldChar end = assertInstanceOf(FldChar.class, run.getContent().get(4));
             assertEquals(STFldCharType.END, end.getFldCharType());
         }
 
