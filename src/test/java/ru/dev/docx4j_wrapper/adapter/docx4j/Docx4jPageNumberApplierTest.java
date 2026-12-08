@@ -1,18 +1,40 @@
 package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
+import java.net.URI;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import jakarta.xml.bind.JAXBElement;
 
 import org.docx4j.jaxb.Context;
+import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.relationships.Relationship;
 import org.docx4j.wml.CTPageNumber;
+import org.docx4j.wml.FldChar;
+import org.docx4j.wml.Ftr;
+import org.docx4j.wml.FooterReference;
+import org.docx4j.wml.HdrFtrRef;
+import org.docx4j.wml.HeaderReference;
 import org.docx4j.wml.NumberFormat;
 import org.docx4j.wml.ObjectFactory;
+import org.docx4j.wml.P;
+import org.docx4j.wml.R;
 import org.docx4j.wml.SectPr;
+import org.docx4j.wml.STFldCharType;
+import org.docx4j.wml.Text;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -20,6 +42,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.PageNumberSettings;
 import ru.dev.docx4j_wrapper.settings.enums.PageNumberFormat;
 import ru.dev.docx4j_wrapper.settings.enums.PageNumberPosition;
@@ -209,6 +233,230 @@ class Docx4jPageNumberApplierTest {
             assertEquals(BigInteger.valueOf(1134), sectPr.getPgMar().getBottom());
             assertEquals(BigInteger.valueOf(1134), sectPr.getPgMar().getLeft());
             assertEquals(BigInteger.valueOf(1134), sectPr.getPgMar().getRight());
+        }
+    }
+
+    @Nested
+    @DisplayName("applyPageNumberField")
+    class ApplyPageNumberField {
+
+        private MainDocumentPart mainDocumentPart;
+        private SectPr sectPr;
+        private Docx4jHeaderFooterPartFactory factory;
+
+        @BeforeEach
+        void setUp() throws Exception {
+            DocumentContext context = DocumentFactory.create();
+            mainDocumentPart = context.getMainDocumentPart();
+            sectPr = Context.getWmlObjectFactory().createSectPr();
+            factory = new Docx4jHeaderFooterPartFactory();
+        }
+
+        private PageNumberSettings settingsWithPosition(
+                boolean enabled,
+                PageNumberPosition position) {
+            return new PageNumberSettings(
+                    enabled, 1, PageNumberFormat.DECIMAL, position);
+        }
+
+        private Set<String> partNames(String prefix) {
+            return mainDocumentPart.getPackage()
+                    .getParts().getParts().keySet().stream()
+                    .filter(p -> p.getName().startsWith(prefix))
+                    .map(PartName::getName)
+                    .collect(Collectors.toSet());
+        }
+
+        private HeaderReference findDefaultHeaderReference() {
+            return sectPr.getEGHdrFtrReferences().stream()
+                    .filter(r -> r instanceof HeaderReference hr
+                            && hr.getType() == HdrFtrRef.DEFAULT)
+                    .map(r -> (HeaderReference) r)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        private FooterReference findDefaultFooterReference() {
+            return sectPr.getEGHdrFtrReferences().stream()
+                    .filter(r -> r instanceof FooterReference fr
+                            && fr.getType() == HdrFtrRef.DEFAULT)
+                    .map(r -> (FooterReference) r)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        private Part resolveReference(String refId) {
+            Relationship rel = mainDocumentPart.getRelationshipsPart()
+                    .getRelationshipByID(refId);
+            try {
+                URI base = mainDocumentPart.getPartName().getURI();
+                URI target = base.resolve(rel.getTarget());
+                PartName partName = new PartName(target, true);
+                return mainDocumentPart.getPackage().getParts().get(partName);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private FooterPart findDefaultFooterPart() {
+            FooterReference ref = findDefaultFooterReference();
+            return ref == null ? null : (FooterPart) resolveReference(ref.getId());
+        }
+
+        @Test
+        @DisplayName("HEADER_CENTER → создаётся новая HeaderPart с DEFAULT-ссылкой")
+        void headerCenter_createsNewHeaderPart() {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.HEADER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            assertEquals(1, partNames("/word/header").size(),
+                    "Should have 1 header part");
+            assertTrue(partNames("/word/footer").isEmpty(),
+                    "Should have no footer parts");
+
+            HeaderReference ref = findDefaultHeaderReference();
+            assertNotNull(ref, "DEFAULT HeaderReference should be present");
+            assertNotNull(ref.getId(), "Reference should have an id");
+        }
+
+        @Test
+        @DisplayName("FOOTER_RIGHT → создаётся новая FooterPart с DEFAULT-ссылкой")
+        void footerRight_createsNewFooterPart() {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_RIGHT),
+                    mainDocumentPart, sectPr);
+
+            assertEquals(1, partNames("/word/footer").size(),
+                    "Should have 1 footer part");
+            assertTrue(partNames("/word/header").isEmpty(),
+                    "Should have no header parts");
+
+            FooterReference ref = findDefaultFooterReference();
+            assertNotNull(ref, "DEFAULT FooterReference should be present");
+        }
+
+        @Test
+        @DisplayName("Поле PAGE имеет корректную структуру")
+        void fieldHasCorrectStructure() {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            FooterPart part = findDefaultFooterPart();
+            assertNotNull(part, "FooterPart should be created");
+            Ftr ftr = part.getJaxbElement();
+            assertEquals(1, ftr.getContent().size(), "Should have 1 paragraph");
+
+            P paragraph = assertInstanceOf(P.class, ftr.getContent().get(0));
+            assertEquals(1, paragraph.getContent().size(), "Should have 1 run");
+
+            R run = assertInstanceOf(R.class, paragraph.getContent().get(0));
+            assertEquals(4, run.getContent().size(), "Run should have 4 elements");
+
+            FldChar begin = assertInstanceOf(FldChar.class, run.getContent().get(0));
+            assertEquals(STFldCharType.BEGIN, begin.getFldCharType());
+
+            Object instrTextElement = run.getContent().get(1);
+            assertInstanceOf(JAXBElement.class, instrTextElement);
+            Text instrText = (Text) ((JAXBElement<?>) instrTextElement).getValue();
+            assertEquals(" PAGE ", instrText.getValue());
+
+            FldChar separate = assertInstanceOf(FldChar.class, run.getContent().get(2));
+            assertEquals(STFldCharType.SEPARATE, separate.getFldCharType());
+
+            FldChar end = assertInstanceOf(FldChar.class, run.getContent().get(3));
+            assertEquals(STFldCharType.END, end.getFldCharType());
+        }
+
+        @Test
+        @DisplayName("Существующая DEFAULT-часть переиспользуется")
+        void existingDefaultPart_isReused() {
+            PartName partName = factory.nextAvailableFooterPartName(mainDocumentPart);
+            FooterPart existingPart = factory.createFooterPart(partName);
+            P existingParagraph = Context.getWmlObjectFactory().createP();
+            existingPart.getJaxbElement().getContent().add(existingParagraph);
+            factory.addFooterPart(mainDocumentPart, existingPart, sectPr, HdrFtrRef.DEFAULT);
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            assertEquals(1, partNames("/word/footer").size(),
+                    "Should still have 1 footer part");
+
+            Ftr ftr = existingPart.getJaxbElement();
+            assertEquals(2, ftr.getContent().size(),
+                    "Should have 2 paragraphs (existing + field)");
+            assertSame(existingParagraph, ftr.getContent().get(0),
+                    "Existing paragraph should be preserved");
+        }
+
+        @Test
+        @DisplayName("enabled=false → ничего не создаётся")
+        void disabled_noOp() {
+            applier.applyPageNumberField(
+                    settingsWithPosition(false, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            assertTrue(partNames("/word/footer").isEmpty(),
+                    "Should have no footer parts");
+            assertTrue(partNames("/word/header").isEmpty(),
+                    "Should have no header parts");
+            assertTrue(sectPr.getEGHdrFtrReferences().isEmpty(),
+                    "Should have no references");
+        }
+
+        @Test
+        @DisplayName("applyPageNumberField(null, ...) → NullPointerException")
+        void nullSettings_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> applier.applyPageNumberField(null, mainDocumentPart, sectPr));
+        }
+
+        @Test
+        @DisplayName("applyPageNumberField(..., null, ...) → NullPointerException")
+        void nullMainDocumentPart_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> applier.applyPageNumberField(
+                            settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                            null, sectPr));
+        }
+
+        @Test
+        @DisplayName("applyPageNumberField(..., ..., null) → NullPointerException")
+        void nullSectPr_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> applier.applyPageNumberField(
+                            settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                            mainDocumentPart, null));
+        }
+
+        @Test
+        @DisplayName("position=null, enabled=true → NullPointerException")
+        void nullPosition_throwsNPE() {
+            PageNumberSettings settings = new PageNumberSettings(
+                    true, 1, PageNumberFormat.DECIMAL, null);
+            assertThrows(NullPointerException.class,
+                    () -> applier.applyPageNumberField(settings, mainDocumentPart, sectPr));
+        }
+
+        @ParameterizedTest
+        @EnumSource(PageNumberPosition.class)
+        @DisplayName("Каждая позиция создаёт часть соответствующего типа")
+        void eachPosition_createsCorrectPartType(PageNumberPosition position) {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, position),
+                    mainDocumentPart, sectPr);
+
+            boolean isHeader = position.name().startsWith("HEADER");
+            if (isHeader) {
+                assertEquals(1, partNames("/word/header").size());
+                assertTrue(partNames("/word/footer").isEmpty());
+            } else {
+                assertEquals(1, partNames("/word/footer").size());
+                assertTrue(partNames("/word/header").isEmpty());
+            }
         }
     }
 }
