@@ -1,6 +1,7 @@
 package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -22,13 +23,16 @@ import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.CTPageNumber;
 import org.docx4j.wml.CTRel;
+import org.docx4j.wml.FldChar;
 import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.HdrFtrRef;
 import org.docx4j.wml.HeaderReference;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
+import org.docx4j.wml.R;
 import org.docx4j.wml.SectPr;
 import org.docx4j.wml.STPageOrientation;
 import org.docx4j.wml.Tbl;
@@ -48,6 +52,7 @@ import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.BorderSettings;
+import ru.dev.docx4j_wrapper.settings.PageNumberSettings;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
 import ru.dev.docx4j_wrapper.settings.SectionSettings;
@@ -55,6 +60,8 @@ import ru.dev.docx4j_wrapper.settings.enums.BorderDisplay;
 import ru.dev.docx4j_wrapper.settings.enums.BorderStyle;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+import ru.dev.docx4j_wrapper.settings.enums.PageNumberFormat;
+import ru.dev.docx4j_wrapper.settings.enums.PageNumberPosition;
 import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
 
 class Docx4jSectionApplierTest {
@@ -573,6 +580,24 @@ class Docx4jSectionApplierTest {
                 .orElse(null);
     }
 
+    private FooterReference findFooterReference(SectPr sectPr, HdrFtrRef type) {
+        return sectPr.getEGHdrFtrReferences().stream()
+                .filter(r -> r instanceof FooterReference)
+                .map(r -> (FooterReference) r)
+                .filter(r -> r.getType() == type)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private HeaderReference findHeaderReference(SectPr sectPr, HdrFtrRef type) {
+        return sectPr.getEGHdrFtrReferences().stream()
+                .filter(r -> r instanceof HeaderReference)
+                .map(r -> (HeaderReference) r)
+                .filter(r -> r.getType() == type)
+                .findFirst()
+                .orElse(null);
+    }
+
     private HdrFtrRef referenceType(CTRel rel) {
         if (rel instanceof HeaderReference hr) return hr.getType();
         if (rel instanceof FooterReference fr) return fr.getType();
@@ -846,5 +871,255 @@ class Docx4jSectionApplierTest {
         assertThrows(NullPointerException.class, () ->
                 applier.addSection(sectionSettings, context),
                 "addSection should throw NPE for null sectionBreak");
+    }
+
+    // ---------------------------------------------------------------------
+    // 10. Нумерация страниц — интеграция через Docx4jSectionApplier
+    // ---------------------------------------------------------------------
+
+    private PageSettings pageSettingsWithPageNumber(
+            Orientation orientation,
+            double widthCm,
+            double heightCm,
+            BorderSettings border,
+            PageNumberSettings pageNumber) {
+
+        return new PageSettings(
+                PageFormat.A4,
+                orientation,
+                new PageSizeSettings(PageFormat.A4, widthCm, heightCm),
+                new ru.dev.docx4j_wrapper.settings.MarginSettings(2.0, 2.0, 2.0, 2.0, false),
+                null, // gutter
+                null, // headerFooter
+                border,
+                null,  // verticalAlignment
+                pageNumber
+        );
+    }
+
+    private PageNumberSettings pageNumber(
+            boolean enabled,
+            int startFrom,
+            PageNumberFormat format,
+            PageNumberPosition position) {
+        return new PageNumberSettings(enabled, startFrom, format, position);
+    }
+
+    /**
+     * Находит абзац с полем PAGE в части колонтитула/подвала.
+     * Возвращает null, если абзац не найден.
+     */
+    private P findPageFieldParagraph(Part part) {
+        if (part instanceof HeaderPart hp) {
+            return hp.getJaxbElement().getContent().stream()
+                    .filter(e -> e instanceof P)
+                    .map(e -> (P) e)
+                    .filter(p -> hasPageField(p))
+                    .findFirst()
+                    .orElse(null);
+        } else if (part instanceof FooterPart fp) {
+            return fp.getJaxbElement().getContent().stream()
+                    .filter(e -> e instanceof P)
+                    .map(e -> (P) e)
+                    .filter(p -> hasPageField(p))
+                    .findFirst()
+                    .orElse(null);
+        }
+        return null;
+    }
+
+    private boolean hasPageField(P paragraph) {
+        return paragraph.getContent().stream()
+                .anyMatch(e -> e instanceof R r && hasFldChar(r));
+    }
+
+    private boolean hasFldChar(R run) {
+        return run.getContent().stream()
+                .anyMatch(e -> e instanceof FldChar);
+    }
+
+    @Test
+    void applyFirstSection_withPageNumber_appliesPgNumTypeAndField() {
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        PageNumberSettings pn = pageNumber(true, 1, PageNumberFormat.DECIMAL, PageNumberPosition.FOOTER_CENTER);
+        PageSettings settings = pageSettingsWithPageNumber(
+                Orientation.PORTRAIT, 21.0, 29.7, null, pn);
+        applier.applyFirstSection(
+                sectionSettings("1", null, 1, settings), context);
+
+        SectPr sectPr = getBodySectPr(context);
+
+        // pgNumType присутствует
+        CTPageNumber pgNumType = sectPr.getPgNumType();
+        assertNotNull(pgNumType, "pgNumType should be present");
+        assertEquals(BigInteger.ONE, pgNumType.getStart());
+
+        // Поле PAGE присутствует в подвале
+        FooterReference footerRef = findFooterReference(sectPr, HdrFtrRef.DEFAULT);
+        assertNotNull(footerRef, "DEFAULT footer reference should be present");
+
+        Part footerPart = resolveReference(mainDocumentPart, footerRef.getId());
+        assertInstanceOf(FooterPart.class, footerPart);
+
+        P fieldParagraph = findPageFieldParagraph(footerPart);
+        assertNotNull(fieldParagraph, "PAGE field paragraph should be present in footer");
+    }
+
+    @Test
+    void applyFirstSection_withoutPageNumber_noPageNumberElements() {
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        // pageNumber = null (используем старый конструктор без pageNumber)
+        PageSettings settings = pageSettings(Orientation.PORTRAIT, 21.0, 29.7, null);
+        applier.applyFirstSection(
+                sectionSettings("1", null, 1, settings), context);
+
+        SectPr sectPr = getBodySectPr(context);
+
+        // pgNumType отсутствует
+        assertNull(sectPr.getPgNumType(),
+                "pgNumType should NOT be present when pageNumber is null");
+
+        // Нет частей колонтитулов/подвалов
+        assertTrue(partNames(mainDocumentPart, "/word/header").isEmpty(),
+                "Should have no header parts");
+        assertTrue(partNames(mainDocumentPart, "/word/footer").isEmpty(),
+                "Should have no footer parts");
+    }
+
+    @Test
+    void applyFirstSection_withHeaderFooterAndPageNumber_preservesHeaderFooterContent() {
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        HeaderFooterContent headerFooter = new HeaderFooterBuilder()
+                .defaultHeader(header("My Header"))
+                .defaultFooter(footer("My Footer"))
+                .build();
+
+        PageNumberSettings pn = pageNumber(true, 1, PageNumberFormat.DECIMAL, PageNumberPosition.FOOTER_CENTER);
+        PageSettings settings = pageSettingsWithPageNumber(
+                Orientation.PORTRAIT, 21.0, 29.7, null, pn);
+
+        SectionSettings sectionSettings = new SectionSettings(
+                "1", "section-1", null, 1, settings, headerFooter);
+        applier.applyFirstSection(sectionSettings, context);
+
+        SectPr sectPr = getBodySectPr(context);
+
+        // pgNumType присутствует
+        assertNotNull(sectPr.getPgNumType(), "pgNumType should be present");
+
+        // Подвал содержит и исходный текст, и поле PAGE
+        FooterReference footerRef = findFooterReference(sectPr, HdrFtrRef.DEFAULT);
+        assertNotNull(footerRef, "DEFAULT footer reference should be present");
+
+        FooterPart footerPart = (FooterPart) resolveReference(mainDocumentPart, footerRef.getId());
+        List<Object> footerContent = footerPart.getJaxbElement().getContent();
+
+        // Должно быть 2 абзаца: исходный + поле PAGE
+        long paragraphCount = footerContent.stream()
+                .filter(e -> e instanceof P)
+                .count();
+        assertEquals(2, paragraphCount,
+                "Footer should have 2 paragraphs: original + PAGE field");
+
+        // Первый абзац — исходный текст
+        P firstParagraph = (P) footerContent.stream()
+                .filter(e -> e instanceof P)
+                .findFirst()
+                .orElse(null);
+        assertNotNull(firstParagraph, "First paragraph should exist");
+        assertFalse(hasPageField(firstParagraph),
+                "First paragraph should NOT contain PAGE field");
+
+        // Второй абзац — поле PAGE
+        P secondParagraph = (P) footerContent.stream()
+                .filter(e -> e instanceof P)
+                .skip(1)
+                .findFirst()
+                .orElse(null);
+        assertNotNull(secondParagraph, "Second paragraph should exist");
+        assertTrue(hasPageField(secondParagraph),
+                "Second paragraph should contain PAGE field");
+    }
+
+    @Test
+    void addSection_withPageNumber_appliesToNewSection() {
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        // Первая секция — без нумерации
+        PageSettings first = pageSettings(Orientation.PORTRAIT, 21.0, 29.7, null);
+        applier.applyFirstSection(
+                sectionSettings("1", null, 1, first), context);
+
+        // Вторая секция — с нумерацией
+        PageNumberSettings pn = pageNumber(true, 5, PageNumberFormat.UPPER_ROMAN, PageNumberPosition.HEADER_RIGHT);
+        PageSettings second = pageSettingsWithPageNumber(
+                Orientation.PORTRAIT, 21.0, 29.7, null, pn);
+        applier.addSection(
+                sectionSettings("2", SectionBreak.NEXT_PAGE, 2, second), context);
+
+        // Вторая секция (body.SectPr) имеет pgNumType
+        SectPr secondSectPr = getBodySectPr(context);
+        CTPageNumber pgNumType = secondSectPr.getPgNumType();
+        assertNotNull(pgNumType, "Second section pgNumType should be present");
+        assertEquals(BigInteger.valueOf(5), pgNumType.getStart());
+
+        // Поле PAGE в колонтитуле
+        HeaderReference headerRef = findHeaderReference(secondSectPr, HdrFtrRef.DEFAULT);
+        assertNotNull(headerRef, "DEFAULT header reference should be present");
+
+        Part headerPart = resolveReference(mainDocumentPart, headerRef.getId());
+        assertInstanceOf(HeaderPart.class, headerPart);
+
+        P fieldParagraph = findPageFieldParagraph(headerPart);
+        assertNotNull(fieldParagraph, "PAGE field paragraph should be present in header");
+
+        // Первая секция (в PPr) не имеет pgNumType
+        SectPr firstSectPr = getPreviousSectionSectPr(context);
+        assertNull(firstSectPr.getPgNumType(),
+                "First section should NOT have pgNumType");
+    }
+
+    @Test
+    void applyFirstSection_pageNumberAppliedTwice_createsDuplicateField() {
+        // Ограничение: повторное применение нумерации к той же секции
+        // создаёт дублирующее поле PAGE. Это зафиксировано как известное
+        // ограничение — applier не идемпотентен для applyPageNumberField.
+        DocumentContext context = createContext();
+        MainDocumentPart mainDocumentPart = context.getMainDocumentPart();
+
+        PageNumberSettings pn = pageNumber(true, 1, PageNumberFormat.DECIMAL, PageNumberPosition.FOOTER_CENTER);
+        PageSettings settings = pageSettingsWithPageNumber(
+                Orientation.PORTRAIT, 21.0, 29.7, null, pn);
+
+        // Первое применение
+        applier.applyFirstSection(
+                sectionSettings("1", null, 1, settings), context);
+
+        // Второе применение к той же секции
+        applier.applyFirstSection(
+                sectionSettings("1", null, 1, settings), context);
+
+        SectPr sectPr = getBodySectPr(context);
+        FooterReference footerRef = findFooterReference(sectPr, HdrFtrRef.DEFAULT);
+        assertNotNull(footerRef, "DEFAULT footer reference should be present");
+
+        FooterPart footerPart = (FooterPart) resolveReference(mainDocumentPart, footerRef.getId());
+        List<Object> footerContent = footerPart.getJaxbElement().getContent();
+
+        // Должно быть 2 абзаца с полем PAGE (дубликат)
+        long pageFieldCount = footerContent.stream()
+                .filter(e -> e instanceof P)
+                .map(e -> (P) e)
+                .filter(this::hasPageField)
+                .count();
+        assertEquals(2, pageFieldCount,
+                "Known limitation: re-applying creates duplicate PAGE fields");
     }
 }
