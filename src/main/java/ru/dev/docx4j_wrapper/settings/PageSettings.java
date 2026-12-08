@@ -12,6 +12,7 @@ public class PageSettings {
     private final HeaderFooterSettings headerFooter;
     private final BorderSettings border;
     private final VerticalAlignment verticalAlignment;
+    private final PageNumberSettings pageNumber;
 
     public PageSettings(
             PageFormat format,
@@ -22,6 +23,20 @@ public class PageSettings {
             HeaderFooterSettings headerFooter,
             BorderSettings border,
             VerticalAlignment verticalAlignment) {
+        this(format, orientation, pageSize, margins, gutter, headerFooter, border,
+                verticalAlignment, null);
+    }
+
+    public PageSettings(
+            PageFormat format,
+            Orientation orientation,
+            PageSizeSettings pageSize,
+            MarginSettings margins,
+            GutterSettings gutter,
+            HeaderFooterSettings headerFooter,
+            BorderSettings border,
+            VerticalAlignment verticalAlignment,
+            PageNumberSettings pageNumber) {
         this.format = format;
         this.orientation = orientation;
         this.pageSize = pageSize;
@@ -30,6 +45,7 @@ public class PageSettings {
         this.headerFooter = headerFooter;
         this.border = border;
         this.verticalAlignment = verticalAlignment;
+        this.pageNumber = pageNumber;
     }
 
     public PageFormat getFormat() {
@@ -62,5 +78,9 @@ public class PageSettings {
 
     public VerticalAlignment getVerticalAlignment() {
         return this.verticalAlignment;
+    }
+
+    public PageNumberSettings getPageNumber() {
+        return this.pageNumber;
     }
 }
