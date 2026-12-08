@@ -239,7 +239,9 @@ public class Docx4jPageNumberApplier {
      * Создаёт абзац с полем {@code PAGE}.
      *
      * <p>Структура поля: {@code w:fldChar(BEGIN)} → {@code w:instrText(" PAGE ")}
-     * → {@code w:fldChar(SEPARATE)} → {@code w:fldChar(END)}.</p>
+     * → {@code w:fldChar(SEPARATE)} → {@code w:t("1")} → {@code w:fldChar(END)}.
+     * Кэшированный результат {@code "1"} задаёт начальное отображаемое значение
+     * до пересчёта поля Word.</p>
      */
     private P createPageNumberFieldParagraph() {
         ObjectFactory factory = Context.getWmlObjectFactory();
@@ -250,6 +252,7 @@ public class Docx4jPageNumberApplier {
         run.getContent().add(createFldChar(factory, STFldCharType.BEGIN));
         run.getContent().add(createInstrText(factory, " PAGE "));
         run.getContent().add(createFldChar(factory, STFldCharType.SEPARATE));
+        run.getContent().add(createCachedResult(factory, "1"));
         run.getContent().add(createFldChar(factory, STFldCharType.END));
 
         paragraph.getContent().add(run);
@@ -276,5 +279,17 @@ public class Docx4jPageNumberApplier {
         text.setValue(instruction);
         text.setSpace("preserve");
         return factory.createRInstrText(text);
+    }
+
+    /**
+     * Создаёт кэшированный результат поля ({@code w:t}) с заданным значением.
+     *
+     * <p>Задаёт начальное отображаемое значение до пересчёта поля Word.</p>
+     */
+    private JAXBElement<Text> createCachedResult(ObjectFactory factory, String value) {
+        Text text = factory.createText();
+        text.setValue(value);
+        text.setSpace("preserve");
+        return factory.createRT(text);
     }
 }
