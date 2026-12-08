@@ -10,6 +10,7 @@ import org.docx4j.wml.PPr;
 import org.docx4j.wml.SectPr;
 
 import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.settings.PageNumberSettings;
 import ru.dev.docx4j_wrapper.settings.SectionSettings;
 import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
 
@@ -18,6 +19,7 @@ public final class Docx4jSectionApplier {
     private final PageLayoutApplier pageLayoutApplier;
     private final Docx4jBorderApplier borderApplier;
     private final Docx4jHeaderFooterApplier headerFooterApplier;
+    private final Docx4jPageNumberApplier pageNumberApplier;
 
     public Docx4jSectionApplier() {
         this(new Docx4jPageLayoutApplier(), new Docx4jBorderApplier());
@@ -36,6 +38,7 @@ public final class Docx4jSectionApplier {
             "Docx4jBorderApplier must not be null");
 
         this.headerFooterApplier = new Docx4jHeaderFooterApplier();
+        this.pageNumberApplier = new Docx4jPageNumberApplier();
     }
 
     /**
@@ -128,6 +131,19 @@ public final class Docx4jSectionApplier {
                 settings.getHeaderFooterContent(),
                 context.getMainDocumentPart(),
                 sectPr);
+        }
+
+        PageNumberSettings pageNumber = settings.getPageSettings().getPageNumber();
+        if (pageNumber != null) {
+            SectPr sectPr = context.getMainDocumentPart()
+                    .getJaxbElement()
+                    .getBody()
+                    .getSectPr();
+            pageNumberApplier.applyPgNumType(pageNumber, sectPr);
+            pageNumberApplier.applyPageNumberField(
+                    pageNumber,
+                    context.getMainDocumentPart(),
+                    sectPr);
         }
     }
 
