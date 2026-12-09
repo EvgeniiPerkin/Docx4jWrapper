@@ -2,6 +2,7 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import java.math.BigInteger;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -80,26 +81,34 @@ public class Docx4jPageNumberApplier {
     }
 
     /**
-     * Вставляет поле {@code PAGE} в колонтитул или подвал секции.
+     * Синхронизирует отображение номера страницы (поле {@code PAGE})
+     * с моделью {@link PageNumberSettings}.
      *
-     * <p>Часть определяется по {@link PageNumberSettings#getPosition()}:
-     * значения {@code HEADER_*} — в колонтитул, {@code FOOTER_*} — в подвал.
-     * Используется только DEFAULT-вариант части; наследование
-     * FIRST/EVEN-вариантов не учитывается.</p>
+     * <p>После вызова в документе гарантируется ровно одно поле {@code PAGE}:
+     * в части, заданной {@link PageNumberSettings#getPosition()} (значения
+     * {@code HEADER_*} — колонтитул, {@code FOOTER_*} — подвал), с выравниванием,
+     * соответствующим позиции. Используется только DEFAULT-вариант части;
+     * наследование FIRST/EVEN-вариантов не учитывается.</p>
      *
-     * <p>Если DEFAULT-часть уже существует (есть ссылка в {@code SectPr}),
-     * поле добавляется в конец её содержимого. Если части нет — создаётся
-     * новая часть, регистрируется в пакете и добавляется ссылка DEFAULT-типа.
-     * Существующие абзацы не удаляются и не изменяются.</p>
+     * <p>Синхронизация выполняется так:</p>
+     * <ul>
+     *   <li>из «другой» DEFAULT-части (не той, что задана позицией) все поля
+     *       {@code PAGE} удаляются;</li>
+     *   <li>в целевой части: если поле уже есть — его выравнивание обновляется
+     *       in-place (тот же инстанс абзаца, другие свойства не затрагиваются),
+     *       если полей несколько — сохраняется первое, остальные удаляются;
+     *       если поля нет — создаётся новое с нужным выравниванием.</li>
+     * </ul>
      *
-     * <p>Метод идемпотентен: перед добавлением проверяется, не содержит ли
-     * целевая часть уже поле {@code PAGE} (по инструкции {@code w:instrText}
-     * со значением {@code PAGE}, а не по обычному тексту). Если поле уже есть,
-     * второе не добавляется — повторное применение настроек не создаёт
-     * дублирующее поле.</p>
+     * <p>Поиск поля идёт по инструкции {@code w:instrText} со значением
+     * {@code PAGE} (без учёта пробелов), а не по обычному тексту {@code w:t}.
+     * Обычный текст {@code PAGE} полем не считается. Пользовательские абзацы
+     * (не являющиеся полем {@code PAGE}) не удаляются и не изменяются.</p>
      *
-     * <p>Если нумерация отключена ({@code enabled == false}), метод ничего
-     * не делает.</p>
+     * <p>Если нумерация отключена ({@code enabled == false}), поля {@code PAGE}
+     * удаляются из обеих DEFAULT-частей (колонтитула и подвала). Элемент
+     * {@code w:pgNumType} в {@code SectPr} не затрагивается — он управляется
+     * отдельно методом {@link #applyPgNumType}.</p>
      *
      * @param settings         модель нумерации страниц; не может быть {@code null}
      * @param mainDocumentPart основная часть документа; не может быть {@code null}
@@ -116,6 +125,7 @@ public class Docx4jPageNumberApplier {
         Objects.requireNonNull(sectPr, "SectPr must not be null");
 
         if (!settings.isEnabled()) {
+            removePageFieldsFromBothParts(mainDocumentPart, sectPr);
             return;
         }
 
@@ -123,53 +133,171 @@ public class Docx4jPageNumberApplier {
                 settings.getPosition(),
                 "PageNumberPosition must not be null");
 
-        if (isHeaderPosition(position)) {
-            HeaderPart part = getOrCreateDefaultHeaderPart(mainDocumentPart, sectPr);
-            addPageNumberFieldIfAbsent(part.getJaxbElement().getContent(), position);
-        } else {
-            FooterPart part = getOrCreateDefaultFooterPart(mainDocumentPart, sectPr);
-            addPageNumberFieldIfAbsent(part.getJaxbElement().getContent(), position);
+        boolean targetIsHeader = isHeaderPosition(position);
+
+        // Целевая часть — та, где должно быть поле (создаётся, если отсутствует).
+        List<Object> targetContent = targetIsHeader
+                ? getOrCreateDefaultHeaderPart(mainDocumentPart, sectPr)
+                        .getJaxbElement().getContent()
+                : getOrCreateDefaultFooterPart(mainDocumentPart, sectPr)
+                        .getJaxbElement().getContent();
+
+        // «Другая» часть — поле из неё удаляется (если часть существует).
+        List<Object> otherContent = targetIsHeader
+                ? contentOfDefaultFooterPartOrNull(mainDocumentPart, sectPr)
+                : contentOfDefaultHeaderPartOrNull(mainDocumentPart, sectPr);
+        if (otherContent != null) {
+            removePageFieldParagraphs(otherContent);
         }
+
+        // В целевой части — ровно одно поле с нужным выравниванием.
+        syncPageFieldInPart(targetContent, position);
     }
 
     /**
-     * Добавляет абзац с полем {@code PAGE}, если в содержимом ещё нет поля.
+     * Синхронизирует содержимое целевой части: в ней должно быть ровно одно
+     * поле {@code PAGE} с выравниванием, соответствующим позиции.
      *
-     * <p>Если поле {@code PAGE} уже присутствует, ничего не добавляется —
-     * повторное применение настроек не создаёт дублирующее поле.
-     * Существующие абзацы и поля не удаляются и не изменяются.</p>
+     * <p>Если полей нет — создаётся новое. Если есть одно или несколько —
+     * сохраняется первое (его выравнивание обновляется in-place), остальные
+     * удаляются. Пользовательские абзацы не затрагиваются.</p>
      *
      * @param content  содержимое части ({@code w:hdr} или {@code w:ftr})
      * @param position позиция нумерации (определяет выравнивание абзаца)
      */
-    private void addPageNumberFieldIfAbsent(List<Object> content, PageNumberPosition position) {
-        if (containsPageField(content)) {
+    private void syncPageFieldInPart(List<Object> content, PageNumberPosition position) {
+        List<P> fieldParagraphs = findPageFieldParagraphs(content);
+
+        if (fieldParagraphs.isEmpty()) {
+            P fieldParagraph = createPageNumberFieldParagraph();
+            applyAlignment(fieldParagraph, position);
+            content.add(fieldParagraph);
             return;
         }
 
-        P fieldParagraph = createPageNumberFieldParagraph();
-        applyAlignment(fieldParagraph, position);
-        content.add(fieldParagraph);
+        // Сохраняем первое поле, обновляем его выравнивание in-place.
+        P kept = fieldParagraphs.get(0);
+        applyAlignment(kept, position);
+
+        // Удаляем остальные поля.
+        for (int i = 1; i < fieldParagraphs.size(); i++) {
+            content.remove(fieldParagraphs.get(i));
+        }
     }
 
     /**
-     * Проверяет, содержит ли содержимое части поле {@code PAGE}.
+     * Удаляет из содержимого части все абзацы с полем {@code PAGE}.
+     *
+     * <p>Пользовательские абзацы (не являющиеся полем {@code PAGE})
+     * не удаляются.</p>
+     *
+     * @param content содержимое части ({@code w:hdr} или {@code w:ftr})
+     */
+    private void removePageFieldParagraphs(List<Object> content) {
+        for (P paragraph : findPageFieldParagraphs(content)) {
+            content.remove(paragraph);
+        }
+    }
+
+    /**
+     * Возвращает содержимое DEFAULT-части подвала или {@code null},
+     * если DEFAULT-ссылка на подвал отсутствует.
+     */
+    private List<Object> contentOfDefaultFooterPartOrNull(
+            MainDocumentPart mainDocumentPart,
+            SectPr sectPr) {
+        FooterPart part = findDefaultFooterPartOrNull(mainDocumentPart, sectPr);
+        return part == null ? null : part.getJaxbElement().getContent();
+    }
+
+    /**
+     * Возвращает содержимое DEFAULT-части колонтитула или {@code null},
+     * если DEFAULT-ссылка на колонтитул отсутствует.
+     */
+    private List<Object> contentOfDefaultHeaderPartOrNull(
+            MainDocumentPart mainDocumentPart,
+            SectPr sectPr) {
+        HeaderPart part = findDefaultHeaderPartOrNull(mainDocumentPart, sectPr);
+        return part == null ? null : part.getJaxbElement().getContent();
+    }
+
+    /**
+     * Возвращает существующую DEFAULT-часть подвала или {@code null},
+     * если DEFAULT-ссылка отсутствует.
+     */
+    private FooterPart findDefaultFooterPartOrNull(
+            MainDocumentPart mainDocumentPart,
+            SectPr sectPr) {
+        FooterReference existing = findDefaultReference(sectPr, FooterReference.class);
+        if (existing == null) {
+            return null;
+        }
+        Part part = resolveReference(mainDocumentPart, existing.getId());
+        if (part instanceof FooterPart footerPart) {
+            return footerPart;
+        }
+        throw new IllegalStateException(
+                "Ссылка на подвал указывает на часть другого типа: "
+                        + existing.getId());
+    }
+
+    /**
+     * Возвращает существующую DEFAULT-часть колонтитула или {@code null},
+     * если DEFAULT-ссылка отсутствует.
+     */
+    private HeaderPart findDefaultHeaderPartOrNull(
+            MainDocumentPart mainDocumentPart,
+            SectPr sectPr) {
+        HeaderReference existing = findDefaultReference(sectPr, HeaderReference.class);
+        if (existing == null) {
+            return null;
+        }
+        Part part = resolveReference(mainDocumentPart, existing.getId());
+        if (part instanceof HeaderPart headerPart) {
+            return headerPart;
+        }
+        throw new IllegalStateException(
+                "Ссылка на колонтитул указывает на часть другого типа: "
+                        + existing.getId());
+    }
+
+    /**
+     * Удаляет поля {@code PAGE} из обеих DEFAULT-частей (колонтитула и подвала),
+     * если они существуют.
+     */
+    private void removePageFieldsFromBothParts(
+            MainDocumentPart mainDocumentPart,
+            SectPr sectPr) {
+        HeaderPart header = findDefaultHeaderPartOrNull(mainDocumentPart, sectPr);
+        if (header != null) {
+            removePageFieldParagraphs(header.getJaxbElement().getContent());
+        }
+        FooterPart footer = findDefaultFooterPartOrNull(mainDocumentPart, sectPr);
+        if (footer != null) {
+            removePageFieldParagraphs(footer.getJaxbElement().getContent());
+        }
+    }
+
+    /**
+     * Находит все абзацы с полем {@code PAGE} в содержимом части, в порядке
+     * их следования.
      *
      * <p>Поиск идёт по инструкции поля: элементу {@code w:instrText} со
      * значением {@code PAGE} (без учёта пробелов). Обычный текст {@code PAGE}
      * в элементе {@code w:t} полем не считается.</p>
      *
      * @param content содержимое части ({@code w:hdr} или {@code w:ftr})
-     * @return {@code true}, если найдено поле {@code PAGE}
+     * @return список абзацев с полем {@code PAGE} (может быть пустым)
      */
-    private boolean containsPageField(List<Object> content) {
+    private List<P> findPageFieldParagraphs(List<Object> content) {
+        List<P> result = new ArrayList<>();
         for (Object element : content) {
             Object unwrapped = XmlUtils.unwrap(element);
             if (unwrapped instanceof P paragraph && paragraphHasPageField(paragraph)) {
-                return true;
+                result.add(paragraph);
             }
         }
-        return false;
+        return result;
     }
 
     /**
@@ -376,20 +504,31 @@ public class Docx4jPageNumberApplier {
     }
 
     /**
-     * Устанавливает выравнивание абзаца с полем {@code PAGE}.
+     * Устанавливает выравнивание абзаца с полем {@code PAGE} in-place.
      *
      * <p>Выравнивание определяется по {@link PageNumberPosition}:
      * {@code *_LEFT} → {@code LEFT}, {@code *_CENTER} → {@code CENTER},
      * {@code *_RIGHT} → {@code RIGHT}.</p>
+     *
+     * <p>Обновляется только {@code w:jc}: существующий {@code w:pPr} и его
+     * остальные свойства (межстрочный интервал, отступы и т.п.) сохраняются.
+     * Если {@code w:pPr} или {@code w:jc} отсутствуют — создаются.</p>
      */
     private void applyAlignment(P paragraph, PageNumberPosition position) {
         ObjectFactory factory = Context.getWmlObjectFactory();
 
-        PPr pPr = factory.createPPr();
-        Jc jc = factory.createJc();
+        PPr pPr = paragraph.getPPr();
+        if (pPr == null) {
+            pPr = factory.createPPr();
+            paragraph.setPPr(pPr);
+        }
+
+        Jc jc = pPr.getJc();
+        if (jc == null) {
+            jc = factory.createJc();
+            pPr.setJc(jc);
+        }
         jc.setVal(toJcEnumeration(position));
-        pPr.setJc(jc);
-        paragraph.setPPr(pPr);
     }
 
     /**

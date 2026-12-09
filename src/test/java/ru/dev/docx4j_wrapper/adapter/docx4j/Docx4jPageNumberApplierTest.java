@@ -717,4 +717,390 @@ class Docx4jPageNumberApplierTest {
             return sb.toString();
         }
     }
+
+    // =====================================================================
+    // 8. Повторное применение при изменении конфигурации (синхронизация)
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Повторное применение при изменении конфигурации")
+    class SyncOnReapply {
+
+        private MainDocumentPart mainDocumentPart;
+        private SectPr sectPr;
+        private Docx4jHeaderFooterPartFactory factory;
+
+        @BeforeEach
+        void setUp() throws Exception {
+            DocumentContext context = DocumentFactory.create();
+            mainDocumentPart = context.getMainDocumentPart();
+            sectPr = Context.getWmlObjectFactory().createSectPr();
+            factory = new Docx4jHeaderFooterPartFactory();
+        }
+
+        // --- Сценарий 1: смена части (FOOTER_CENTER → HEADER_RIGHT) ---
+
+        @Test
+        @DisplayName("FOOTER_CENTER → HEADER_RIGHT: поле переносится в колонтитул, из подвала удаляется")
+        void footerCenter_toHeaderRight_fieldMovesToHeader() {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.HEADER_RIGHT),
+                    mainDocumentPart, sectPr);
+
+            FooterPart footer = findDefaultFooterPart();
+            assertNotNull(footer, "Footer part should still exist");
+            assertEquals(
+                    0,
+                    countPageFieldParagraphs(footer.getJaxbElement().getContent()),
+                    "PAGE field should be removed from footer");
+
+            HeaderPart header = findDefaultHeaderPart();
+            assertNotNull(header, "Header part should exist");
+            assertEquals(
+                    1,
+                    countPageFieldParagraphs(header.getJaxbElement().getContent()),
+                    "PAGE field should be in header");
+
+            P field = findPageFieldParagraph(header.getJaxbElement().getContent());
+            assertNotNull(field, "Field paragraph should be present");
+            assertEquals(
+                    JcEnumeration.RIGHT,
+                    field.getPPr().getJc().getVal(),
+                    "Alignment should be RIGHT");
+        }
+
+        // --- Сценарий 2: смена выравнивания в той же части ---
+
+        @Test
+        @DisplayName("FOOTER_CENTER → FOOTER_RIGHT: выравнивание обновлено in-place, тот же инстанс")
+        void footerCenter_toFooterRight_alignmentUpdatedInPlace() {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            FooterPart footer = findDefaultFooterPart();
+            P existingField = findPageFieldParagraph(footer.getJaxbElement().getContent());
+            assertNotNull(existingField, "Field should be created on first apply");
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_RIGHT),
+                    mainDocumentPart, sectPr);
+
+            List<Object> content = footer.getJaxbElement().getContent();
+            P field = findPageFieldParagraph(content);
+            assertSame(existingField, field,
+                    "Same paragraph instance should be preserved");
+            assertEquals(1, countPageFieldParagraphs(content), "No duplicate");
+            assertEquals(
+                    JcEnumeration.RIGHT,
+                    field.getPPr().getJc().getVal(),
+                    "Alignment should be updated to RIGHT");
+        }
+
+        // --- Сценарий 3: повторное применение без изменений ---
+
+        @Test
+        @DisplayName("FOOTER_CENTER → FOOTER_CENTER: поле не тронуто, тот же инстанс")
+        void footerCenter_toFooterCenter_unchanged() {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            FooterPart footer = findDefaultFooterPart();
+            P existingField = findPageFieldParagraph(footer.getJaxbElement().getContent());
+            assertNotNull(existingField, "Field should be created on first apply");
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            List<Object> content = footer.getJaxbElement().getContent();
+            P field = findPageFieldParagraph(content);
+            assertSame(existingField, field,
+                    "Same paragraph instance should be preserved");
+            assertEquals(1, countPageFieldParagraphs(content), "No duplicate");
+            assertEquals(
+                    JcEnumeration.CENTER,
+                    field.getPPr().getJc().getVal(),
+                    "Alignment should remain CENTER");
+        }
+
+        // --- Отключение нумерации (enabled=false) ---
+
+        @Test
+        @DisplayName("enabled=false: существующее поле PAGE удаляется")
+        void enabledFalse_removesExistingField() {
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(false, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            FooterPart footer = findDefaultFooterPart();
+            assertNotNull(footer, "Footer part should still exist");
+            assertEquals(
+                    0,
+                    countPageFieldParagraphs(footer.getJaxbElement().getContent()),
+                    "PAGE field should be removed when disabled");
+        }
+
+        @Test
+        @DisplayName("enabled=false: поле удаляется из обеих DEFAULT-частей")
+        void enabledFalse_removesFieldFromBothParts() {
+            // Ручная подготовка: поле в подвале и в колонтитуле
+            createFooterPartWithField(JcEnumeration.CENTER);
+            createHeaderPartWithField(JcEnumeration.LEFT);
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(false, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            FooterPart footer = findDefaultFooterPart();
+            HeaderPart header = findDefaultHeaderPart();
+            assertNotNull(footer, "Footer part should exist");
+            assertNotNull(header, "Header part should exist");
+            assertEquals(
+                    0,
+                    countPageFieldParagraphs(footer.getJaxbElement().getContent()),
+                    "PAGE field should be removed from footer");
+            assertEquals(
+                    0,
+                    countPageFieldParagraphs(header.getJaxbElement().getContent()),
+                    "PAGE field should be removed from header");
+        }
+
+        // --- Несколько полей PAGE в целевой части ---
+
+        @Test
+        @DisplayName("Несколько полей PAGE: сохраняется первое, остальные удаляются")
+        void multipleFields_keepFirstRemoveRest() {
+            // Ручная подготовка: два поля PAGE + пользовательский абзац
+            FooterPart footer = createFooterPartWithFields(2, "Мой подвал");
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            List<Object> content = footer.getJaxbElement().getContent();
+            assertEquals(
+                    1,
+                    countPageFieldParagraphs(content),
+                    "Exactly one PAGE field should remain");
+            // Пользовательский абзац сохранён
+            assertTrue(content.stream().anyMatch(e -> e instanceof P p
+                            && "Мой подвал".equals(paragraphText(p))),
+                    "User paragraph should be preserved");
+        }
+
+        // --- helpers ---
+
+        private PageNumberSettings settingsWithPosition(
+                boolean enabled,
+                PageNumberPosition position) {
+            return new PageNumberSettings(
+                    enabled, 1, PageNumberFormat.DECIMAL, position);
+        }
+
+        private HeaderReference findDefaultHeaderReference() {
+            return sectPr.getEGHdrFtrReferences().stream()
+                    .filter(r -> r instanceof HeaderReference hr
+                            && hr.getType() == HdrFtrRef.DEFAULT)
+                    .map(r -> (HeaderReference) r)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        private FooterReference findDefaultFooterReference() {
+            return sectPr.getEGHdrFtrReferences().stream()
+                    .filter(r -> r instanceof FooterReference fr
+                            && fr.getType() == HdrFtrRef.DEFAULT)
+                    .map(r -> (FooterReference) r)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        private Part resolveReference(String refId) {
+            Relationship rel = mainDocumentPart.getRelationshipsPart()
+                    .getRelationshipByID(refId);
+            try {
+                URI base = mainDocumentPart.getPartName().getURI();
+                URI target = base.resolve(rel.getTarget());
+                PartName partName = new PartName(target, true);
+                return mainDocumentPart.getPackage().getParts().get(partName);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private HeaderPart findDefaultHeaderPart() {
+            HeaderReference ref = findDefaultHeaderReference();
+            return ref == null ? null : (HeaderPart) resolveReference(ref.getId());
+        }
+
+        private FooterPart findDefaultFooterPart() {
+            FooterReference ref = findDefaultFooterReference();
+            return ref == null ? null : (FooterPart) resolveReference(ref.getId());
+        }
+
+        /**
+         * Создаёт FooterPart с одним абзацем поля PAGE с заданным выравниванием,
+         * регистрирует его в пакете и добавляет DEFAULT-ссылку в SectPr.
+         */
+        private FooterPart createFooterPartWithField(JcEnumeration jc) {
+            FooterPart part = factory.createFooterPart(
+                    factory.nextAvailableFooterPartName(mainDocumentPart));
+            part.getJaxbElement().getContent()
+                    .add(createPageFieldParagraph(jc));
+            factory.addFooterPart(mainDocumentPart, part, sectPr, HdrFtrRef.DEFAULT);
+            return part;
+        }
+
+        /**
+         * Создаёт HeaderPart с одним абзацем поля PAGE с заданным выравниванием,
+         * регистрирует его в пакете и добавляет DEFAULT-ссылку в SectPr.
+         */
+        private HeaderPart createHeaderPartWithField(JcEnumeration jc) {
+            HeaderPart part = factory.createHeaderPart(
+                    factory.nextAvailableHeaderPartName(mainDocumentPart));
+            part.getJaxbElement().getContent()
+                    .add(createPageFieldParagraph(jc));
+            factory.addHeaderPart(mainDocumentPart, part, sectPr, HdrFtrRef.DEFAULT);
+            return part;
+        }
+
+        /**
+         * Создаёт FooterPart с {@code count} абзацами поля PAGE и одним
+         * пользовательским абзацем с текстом, регистрирует его в пакете
+         * и добавляет DEFAULT-ссылку в SectPr.
+         */
+        private FooterPart createFooterPartWithFields(int count, String userText) {
+            FooterPart part = factory.createFooterPart(
+                    factory.nextAvailableFooterPartName(mainDocumentPart));
+            for (int i = 0; i < count; i++) {
+                part.getJaxbElement().getContent()
+                        .add(createPageFieldParagraph(JcEnumeration.CENTER));
+            }
+            part.getJaxbElement().getContent()
+                    .add(createTextParagraph(userText));
+            factory.addFooterPart(mainDocumentPart, part, sectPr, HdrFtrRef.DEFAULT);
+            return part;
+        }
+
+        /**
+         * Создаёт абзац с полем PAGE и заданным выравниванием.
+         *
+         * <p>Структура поля: {@code w:fldChar(BEGIN)} →
+         * {@code w:instrText(" PAGE ")} → {@code w:fldChar(SEPARATE)} →
+         * {@code w:t("1")} → {@code w:fldChar(END)}.</p>
+         */
+        private P createPageFieldParagraph(JcEnumeration jc) {
+            ObjectFactory wmlFactory = Context.getWmlObjectFactory();
+
+            P paragraph = wmlFactory.createP();
+
+            R run = wmlFactory.createR();
+            FldChar begin = wmlFactory.createFldChar();
+            begin.setFldCharType(STFldCharType.BEGIN);
+            run.getContent().add(begin);
+
+            Text instrText = wmlFactory.createText();
+            instrText.setValue(" PAGE ");
+            instrText.setSpace("preserve");
+            run.getContent().add(wmlFactory.createRInstrText(instrText));
+
+            FldChar separate = wmlFactory.createFldChar();
+            separate.setFldCharType(STFldCharType.SEPARATE);
+            run.getContent().add(separate);
+
+            Text result = wmlFactory.createText();
+            result.setValue("1");
+            result.setSpace("preserve");
+            run.getContent().add(wmlFactory.createRT(result));
+
+            FldChar end = wmlFactory.createFldChar();
+            end.setFldCharType(STFldCharType.END);
+            run.getContent().add(end);
+
+            paragraph.getContent().add(run);
+
+            PPr pPr = wmlFactory.createPPr();
+            Jc jcElement = wmlFactory.createJc();
+            jcElement.setVal(jc);
+            pPr.setJc(jcElement);
+            paragraph.setPPr(pPr);
+
+            return paragraph;
+        }
+
+        /**
+         * Создаёт абзац с обычным текстом (w:t).
+         */
+        private P createTextParagraph(String text) {
+            ObjectFactory wmlFactory = Context.getWmlObjectFactory();
+
+            P paragraph = wmlFactory.createP();
+            R run = wmlFactory.createR();
+            Text t = wmlFactory.createText();
+            t.setValue(text);
+            t.setSpace("preserve");
+            run.getContent().add(wmlFactory.createRT(t));
+            paragraph.getContent().add(run);
+            return paragraph;
+        }
+
+        private long countPageFieldParagraphs(List<Object> content) {
+            return content.stream()
+                    .filter(e -> e instanceof P p && hasPageField(p))
+                    .count();
+        }
+
+        private P findPageFieldParagraph(List<Object> content) {
+            return content.stream()
+                    .filter(e -> e instanceof P)
+                    .map(e -> (P) e)
+                    .filter(this::hasPageField)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        private boolean hasPageField(P paragraph) {
+            return paragraph.getContent().stream()
+                    .filter(e -> e instanceof R)
+                    .map(e -> (R) e)
+                    .anyMatch(this::hasPageFieldInstruction);
+        }
+
+        private boolean hasPageFieldInstruction(R run) {
+            return run.getContent().stream()
+                    .anyMatch(e -> e instanceof JAXBElement<?> je
+                            && je.getName() != null
+                            && "instrText".equals(je.getName().getLocalPart())
+                            && je.getValue() instanceof Text text
+                            && text.getValue() != null
+                            && "PAGE".equals(text.getValue().trim()));
+        }
+
+        private String paragraphText(P paragraph) {
+            StringBuilder sb = new StringBuilder();
+            for (Object element : paragraph.getContent()) {
+                if (element instanceof R run) {
+                    for (Object re : run.getContent()) {
+                        if (re instanceof JAXBElement<?> je
+                                && je.getName() != null
+                                && "t".equals(je.getName().getLocalPart())
+                                && je.getValue() instanceof Text text) {
+                            sb.append(text.getValue());
+                        }
+                    }
+                }
+            }
+            return sb.toString();
+        }
+    }
 }
