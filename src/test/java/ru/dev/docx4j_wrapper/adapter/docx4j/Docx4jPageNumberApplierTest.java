@@ -1103,4 +1103,334 @@ class Docx4jPageNumberApplierTest {
             return sb.toString();
         }
     }
+
+    // =====================================================================
+    // 9. FIRST/EVEN-нумерация
+    // =====================================================================
+
+    @Nested
+    @DisplayName("FIRST/EVEN-нумерация")
+    class FirstEvenPageNumber {
+
+        private MainDocumentPart mainDocumentPart;
+        private SectPr sectPr;
+        private Docx4jHeaderFooterPartFactory factory;
+
+        @BeforeEach
+        void setUp() throws Exception {
+            DocumentContext context = DocumentFactory.create();
+            mainDocumentPart = context.getMainDocumentPart();
+            sectPr = Context.getWmlObjectFactory().createSectPr();
+            factory = new Docx4jHeaderFooterPartFactory();
+        }
+
+        // --- Test 1: PAGE added to existing DEFAULT, FIRST, and EVEN ---
+
+        @Test
+        @DisplayName("PAGE добавляется в существующие DEFAULT, FIRST и EVEN подвалы")
+        void pageAddedToExistingDefaultFirstEvenFooters() {
+            FooterPart defaultFooter = createFooterPartWithText("default", HdrFtrRef.DEFAULT);
+            FooterPart firstFooter = createFooterPartWithText("first", HdrFtrRef.FIRST);
+            FooterPart evenFooter = createFooterPartWithText("even", HdrFtrRef.EVEN);
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            assertEquals(1, countPageFieldParagraphs(defaultFooter),
+                    "PAGE should be in DEFAULT footer");
+            assertEquals(1, countPageFieldParagraphs(firstFooter),
+                    "PAGE should be in FIRST footer");
+            assertEquals(1, countPageFieldParagraphs(evenFooter),
+                    "PAGE should be in EVEN footer");
+
+            // User content preserved
+            assertTrue(defaultFooter.getJaxbElement().getContent().stream()
+                    .anyMatch(e -> e instanceof P p && "default".equals(paragraphText(p))),
+                    "User content in DEFAULT footer should be preserved");
+            assertTrue(firstFooter.getJaxbElement().getContent().stream()
+                    .anyMatch(e -> e instanceof P p && "first".equals(paragraphText(p))),
+                    "User content in FIRST footer should be preserved");
+            assertTrue(evenFooter.getJaxbElement().getContent().stream()
+                    .anyMatch(e -> e instanceof P p && "even".equals(paragraphText(p))),
+                    "User content in EVEN footer should be preserved");
+        }
+
+        // --- Test 2: Missing FIRST/EVEN parts are NOT created ---
+
+        @Test
+        @DisplayName("Отсутствующие FIRST/EVEN-части не создаются")
+        void missingFirstEvenParts_notCreated() {
+            createFooterPartWithText("default", HdrFtrRef.DEFAULT);
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            assertNotNull(findFooterReference(HdrFtrRef.DEFAULT),
+                    "DEFAULT reference should exist");
+            assertNull(findFooterReference(HdrFtrRef.FIRST),
+                    "FIRST reference should not be created");
+            assertNull(findFooterReference(HdrFtrRef.EVEN),
+                    "EVEN reference should not be created");
+
+            assertEquals(1, partNames("/word/footer").size(),
+                    "Should have exactly 1 footer part");
+        }
+
+        // --- Test 3: On HEADER/FOOTER switch, PAGE removed from all own variants ---
+
+        @Test
+        @DisplayName("Смена FOOTER→HEADER: PAGE удаляется из всех собственных подвалов")
+        void footerToHeader_pageRemovedFromAllOwnFooters() {
+            FooterPart defaultFooter = createFooterPartWithField(JcEnumeration.CENTER, HdrFtrRef.DEFAULT);
+            FooterPart firstFooter = createFooterPartWithField(JcEnumeration.CENTER, HdrFtrRef.FIRST);
+            FooterPart evenFooter = createFooterPartWithField(JcEnumeration.CENTER, HdrFtrRef.EVEN);
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(true, PageNumberPosition.HEADER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            // PAGE removed from all footers
+            assertEquals(0, countPageFieldParagraphs(defaultFooter),
+                    "PAGE should be removed from DEFAULT footer");
+            assertEquals(0, countPageFieldParagraphs(firstFooter),
+                    "PAGE should be removed from FIRST footer");
+            assertEquals(0, countPageFieldParagraphs(evenFooter),
+                    "PAGE should be removed from EVEN footer");
+
+            // PAGE in DEFAULT header (created)
+            HeaderPart defaultHeader = findHeaderPart(HdrFtrRef.DEFAULT);
+            assertNotNull(defaultHeader, "DEFAULT header should be created");
+            assertEquals(1, countPageFieldParagraphs(defaultHeader),
+                    "PAGE should be in DEFAULT header");
+
+            // No FIRST/EVEN header parts created
+            assertNull(findHeaderReference(HdrFtrRef.FIRST),
+                    "FIRST header reference should not be created");
+            assertNull(findHeaderReference(HdrFtrRef.EVEN),
+                    "EVEN header reference should not be created");
+        }
+
+        // --- Test 4: enabled=false removes PAGE from all own variants ---
+
+        @Test
+        @DisplayName("enabled=false: PAGE удаляется из всех собственных вариантов обеих позиций")
+        void enabledFalse_removesPageFromAllOwnVariants() {
+            FooterPart defaultFooter = createFooterPartWithField(JcEnumeration.CENTER, HdrFtrRef.DEFAULT);
+            FooterPart firstFooter = createFooterPartWithField(JcEnumeration.CENTER, HdrFtrRef.FIRST);
+            FooterPart evenFooter = createFooterPartWithField(JcEnumeration.CENTER, HdrFtrRef.EVEN);
+            HeaderPart defaultHeader = createHeaderPartWithField(JcEnumeration.LEFT, HdrFtrRef.DEFAULT);
+            HeaderPart firstHeader = createHeaderPartWithField(JcEnumeration.LEFT, HdrFtrRef.FIRST);
+            HeaderPart evenHeader = createHeaderPartWithField(JcEnumeration.LEFT, HdrFtrRef.EVEN);
+
+            applier.applyPageNumberField(
+                    settingsWithPosition(false, PageNumberPosition.FOOTER_CENTER),
+                    mainDocumentPart, sectPr);
+
+            // PAGE removed from all footers
+            assertEquals(0, countPageFieldParagraphs(defaultFooter),
+                    "PAGE should be removed from DEFAULT footer");
+            assertEquals(0, countPageFieldParagraphs(firstFooter),
+                    "PAGE should be removed from FIRST footer");
+            assertEquals(0, countPageFieldParagraphs(evenFooter),
+                    "PAGE should be removed from EVEN footer");
+
+            // PAGE removed from all headers
+            assertEquals(0, countPageFieldParagraphs(defaultHeader),
+                    "PAGE should be removed from DEFAULT header");
+            assertEquals(0, countPageFieldParagraphs(firstHeader),
+                    "PAGE should be removed from FIRST header");
+            assertEquals(0, countPageFieldParagraphs(evenHeader),
+                    "PAGE should be removed from EVEN header");
+        }
+
+        // --- helpers ---
+
+        private PageNumberSettings settingsWithPosition(
+                boolean enabled,
+                PageNumberPosition position) {
+            return new PageNumberSettings(
+                    enabled, 1, PageNumberFormat.DECIMAL, position);
+        }
+
+        private Set<String> partNames(String prefix) {
+            return mainDocumentPart.getPackage()
+                    .getParts().getParts().keySet().stream()
+                    .filter(p -> p.getName().startsWith(prefix))
+                    .map(PartName::getName)
+                    .collect(Collectors.toSet());
+        }
+
+        private FooterReference findFooterReference(HdrFtrRef type) {
+            return sectPr.getEGHdrFtrReferences().stream()
+                    .filter(r -> r instanceof FooterReference fr
+                            && fr.getType() == type)
+                    .map(r -> (FooterReference) r)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        private HeaderReference findHeaderReference(HdrFtrRef type) {
+            return sectPr.getEGHdrFtrReferences().stream()
+                    .filter(r -> r instanceof HeaderReference hr
+                            && hr.getType() == type)
+                    .map(r -> (HeaderReference) r)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        private Part resolveReference(String refId) {
+            Relationship rel = mainDocumentPart.getRelationshipsPart()
+                    .getRelationshipByID(refId);
+            try {
+                URI base = mainDocumentPart.getPartName().getURI();
+                URI target = base.resolve(rel.getTarget());
+                PartName partName = new PartName(target, true);
+                return mainDocumentPart.getPackage().getParts().get(partName);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private HeaderPart findHeaderPart(HdrFtrRef type) {
+            HeaderReference ref = findHeaderReference(type);
+            return ref == null ? null : (HeaderPart) resolveReference(ref.getId());
+        }
+
+        /**
+         * Создаёт FooterPart с текстовым абзацем, регистрирует в пакете
+         * и добавляет ссылку заданного типа в SectPr.
+         */
+        private FooterPart createFooterPartWithText(String text, HdrFtrRef type) {
+            FooterPart part = factory.createFooterPart(
+                    factory.nextAvailableFooterPartName(mainDocumentPart));
+            part.getJaxbElement().getContent().add(createTextParagraph(text));
+            factory.addFooterPart(mainDocumentPart, part, sectPr, type);
+            return part;
+        }
+
+        /**
+         * Создаёт FooterPart с полем PAGE, регистрирует в пакете
+         * и добавляет ссылку заданного типа в SectPr.
+         */
+        private FooterPart createFooterPartWithField(JcEnumeration jc, HdrFtrRef type) {
+            FooterPart part = factory.createFooterPart(
+                    factory.nextAvailableFooterPartName(mainDocumentPart));
+            part.getJaxbElement().getContent().add(createPageFieldParagraph(jc));
+            factory.addFooterPart(mainDocumentPart, part, sectPr, type);
+            return part;
+        }
+
+        /**
+         * Создаёт HeaderPart с полем PAGE, регистрирует в пакете
+         * и добавляет ссылку заданного типа в SectPr.
+         */
+        private HeaderPart createHeaderPartWithField(JcEnumeration jc, HdrFtrRef type) {
+            HeaderPart part = factory.createHeaderPart(
+                    factory.nextAvailableHeaderPartName(mainDocumentPart));
+            part.getJaxbElement().getContent().add(createPageFieldParagraph(jc));
+            factory.addHeaderPart(mainDocumentPart, part, sectPr, type);
+            return part;
+        }
+
+        private P createPageFieldParagraph(JcEnumeration jc) {
+            ObjectFactory wmlFactory = Context.getWmlObjectFactory();
+
+            P paragraph = wmlFactory.createP();
+
+            R run = wmlFactory.createR();
+            FldChar begin = wmlFactory.createFldChar();
+            begin.setFldCharType(STFldCharType.BEGIN);
+            run.getContent().add(begin);
+
+            Text instrText = wmlFactory.createText();
+            instrText.setValue(" PAGE ");
+            instrText.setSpace("preserve");
+            run.getContent().add(wmlFactory.createRInstrText(instrText));
+
+            FldChar separate = wmlFactory.createFldChar();
+            separate.setFldCharType(STFldCharType.SEPARATE);
+            run.getContent().add(separate);
+
+            Text result = wmlFactory.createText();
+            result.setValue("1");
+            result.setSpace("preserve");
+            run.getContent().add(wmlFactory.createRT(result));
+
+            FldChar end = wmlFactory.createFldChar();
+            end.setFldCharType(STFldCharType.END);
+            run.getContent().add(end);
+
+            paragraph.getContent().add(run);
+
+            PPr pPr = wmlFactory.createPPr();
+            Jc jcElement = wmlFactory.createJc();
+            jcElement.setVal(jc);
+            pPr.setJc(jcElement);
+            paragraph.setPPr(pPr);
+
+            return paragraph;
+        }
+
+        private P createTextParagraph(String text) {
+            ObjectFactory wmlFactory = Context.getWmlObjectFactory();
+
+            P paragraph = wmlFactory.createP();
+            R run = wmlFactory.createR();
+            Text t = wmlFactory.createText();
+            t.setValue(text);
+            t.setSpace("preserve");
+            run.getContent().add(wmlFactory.createRT(t));
+            paragraph.getContent().add(run);
+            return paragraph;
+        }
+
+        private long countPageFieldParagraphs(Part part) {
+            if (part instanceof FooterPart fp) {
+                return fp.getJaxbElement().getContent().stream()
+                        .filter(e -> e instanceof P p && hasPageField(p))
+                        .count();
+            } else if (part instanceof HeaderPart hp) {
+                return hp.getJaxbElement().getContent().stream()
+                        .filter(e -> e instanceof P p && hasPageField(p))
+                        .count();
+            }
+            return 0;
+        }
+
+        private boolean hasPageField(P paragraph) {
+            return paragraph.getContent().stream()
+                    .filter(e -> e instanceof R)
+                    .map(e -> (R) e)
+                    .anyMatch(this::hasPageFieldInstruction);
+        }
+
+        private boolean hasPageFieldInstruction(R run) {
+            return run.getContent().stream()
+                    .anyMatch(e -> e instanceof JAXBElement<?> je
+                            && je.getName() != null
+                            && "instrText".equals(je.getName().getLocalPart())
+                            && je.getValue() instanceof Text text
+                            && text.getValue() != null
+                            && "PAGE".equals(text.getValue().trim()));
+        }
+
+        private String paragraphText(P paragraph) {
+            StringBuilder sb = new StringBuilder();
+            for (Object element : paragraph.getContent()) {
+                if (element instanceof R run) {
+                    for (Object re : run.getContent()) {
+                        if (re instanceof JAXBElement<?> je
+                                && je.getName() != null
+                                && "t".equals(je.getName().getLocalPart())
+                                && je.getValue() instanceof Text text) {
+                            sb.append(text.getValue());
+                        }
+                    }
+                }
+            }
+            return sb.toString();
+        }
+    }
 }

@@ -84,21 +84,28 @@ public class Docx4jPageNumberApplier {
      * Синхронизирует отображение номера страницы (поле {@code PAGE})
      * с моделью {@link PageNumberSettings}.
      *
-     * <p>После вызова в документе гарантируется ровно одно поле {@code PAGE}:
-     * в части, заданной {@link PageNumberSettings#getPosition()} (значения
-     * {@code HEADER_*} — колонтитул, {@code FOOTER_*} — подвал), с выравниванием,
-     * соответствующим позиции. Используется только DEFAULT-вариант части;
-     * наследование FIRST/EVEN-вариантов не учитывается.</p>
+     * <p>После вызова в документе гарантируется ровно одно поле {@code PAGE}
+     * в каждом собственном варианте (DEFAULT, FIRST, EVEN) части, заданной
+     * {@link PageNumberSettings#getPosition()} (значения {@code HEADER_*} —
+     * колонтитул, {@code FOOTER_*} — подвал), с выравниванием, соответствующим
+     * позиции. Обработка затрагивает только части, на которые ссылается
+     * собственный {@code SectPr} секции; наследуемые части предыдущих секций
+     * не изменяются.</p>
      *
      * <p>Синхронизация выполняется так:</p>
      * <ul>
-     *   <li>из «другой» DEFAULT-части (не той, что задана позицией) все поля
-     *       {@code PAGE} удаляются;</li>
-     *   <li>в целевой части: если поле уже есть — его выравнивание обновляется
-     *       in-place (тот же инстанс абзаца, другие свойства не затрагиваются),
-     *       если полей несколько — сохраняется первое, остальные удаляются;
-     *       если поля нет — создаётся новое с нужным выравниванием.</li>
+     *   <li>из всех собственных вариантов «другой» позиции (не той, что задана
+     *       {@code position}) все поля {@code PAGE} удаляются;</li>
+     *   <li>в каждом собственном варианте целевой позиции: если поле уже есть —
+     *       его выравнивание обновляется in-place (тот же инстанс абзаца, другие
+     *       свойства не затрагиваются), если полей несколько — сохраняется первое,
+     *       остальные удаляются; если поля нет — создаётся новое с нужным
+     *       выравниванием.</li>
      * </ul>
+     *
+     * <p>Отсутствующие FIRST/EVEN-части не создаются: если в {@code SectPr}
+     * нет ссылки на FIRST или EVEN вариант, соответствующая часть не
+     * создаётся и не синхронизируется. DEFAULT-часть создаётся, если отсутствует.</p>
      *
      * <p>Поиск поля идёт по инструкции {@code w:instrText} со значением
      * {@code PAGE} (без учёта пробелов), а не по обычному тексту {@code w:t}.
@@ -106,9 +113,9 @@ public class Docx4jPageNumberApplier {
      * (не являющиеся полем {@code PAGE}) не удаляются и не изменяются.</p>
      *
      * <p>Если нумерация отключена ({@code enabled == false}), поля {@code PAGE}
-     * удаляются из обеих DEFAULT-частей (колонтитула и подвала). Элемент
-     * {@code w:pgNumType} в {@code SectPr} не затрагивается — он управляется
-     * отдельно методом {@link #applyPgNumType}.</p>
+     * удаляются из всех собственных вариантов обеих позиций (колонтитула и
+     * подвала). Элемент {@code w:pgNumType} в {@code SectPr} не затрагивается —
+     * он управляется отдельно методом {@link #applyPgNumType}.</p>
      *
      * @param settings         модель нумерации страниц; не может быть {@code null}
      * @param mainDocumentPart основная часть документа; не может быть {@code null}
@@ -125,7 +132,7 @@ public class Docx4jPageNumberApplier {
         Objects.requireNonNull(sectPr, "SectPr must not be null");
 
         if (!settings.isEnabled()) {
-            removePageFieldsFromBothParts(mainDocumentPart, sectPr);
+            removePageFieldsFromAllOwnParts(mainDocumentPart, sectPr);
             return;
         }
 
@@ -135,23 +142,29 @@ public class Docx4jPageNumberApplier {
 
         boolean targetIsHeader = isHeaderPosition(position);
 
-        // Целевая часть — та, где должно быть поле (создаётся, если отсутствует).
-        List<Object> targetContent = targetIsHeader
-                ? getOrCreateDefaultHeaderPart(mainDocumentPart, sectPr)
-                        .getJaxbElement().getContent()
-                : getOrCreateDefaultFooterPart(mainDocumentPart, sectPr)
-                        .getJaxbElement().getContent();
-
-        // «Другая» часть — поле из неё удаляется (если часть существует).
-        List<Object> otherContent = targetIsHeader
-                ? contentOfDefaultFooterPartOrNull(mainDocumentPart, sectPr)
-                : contentOfDefaultHeaderPartOrNull(mainDocumentPart, sectPr);
-        if (otherContent != null) {
-            removePageFieldParagraphs(otherContent);
+        if (targetIsHeader) {
+            // Создаём DEFAULT-колонтитул, если отсутствует.
+            getOrCreateDefaultHeaderPart(mainDocumentPart, sectPr);
+            // Синхронизируем PAGE во всех собственных колонтитулах.
+            for (HeaderPart part : findOwnHeaderParts(mainDocumentPart, sectPr)) {
+                syncPageFieldInPart(part.getJaxbElement().getContent(), position);
+            }
+            // Удаляем PAGE из всех собственных подвалов.
+            for (FooterPart part : findOwnFooterParts(mainDocumentPart, sectPr)) {
+                removePageFieldParagraphs(part.getJaxbElement().getContent());
+            }
+        } else {
+            // Создаём DEFAULT-подвал, если отсутствует.
+            getOrCreateDefaultFooterPart(mainDocumentPart, sectPr);
+            // Синхронизируем PAGE во всех собственных подвалах.
+            for (FooterPart part : findOwnFooterParts(mainDocumentPart, sectPr)) {
+                syncPageFieldInPart(part.getJaxbElement().getContent(), position);
+            }
+            // Удаляем PAGE из всех собственных колонтитулов.
+            for (HeaderPart part : findOwnHeaderParts(mainDocumentPart, sectPr)) {
+                removePageFieldParagraphs(part.getJaxbElement().getContent());
+            }
         }
-
-        // В целевой части — ровно одно поле с нужным выравниванием.
-        syncPageFieldInPart(targetContent, position);
     }
 
     /**
@@ -200,81 +213,69 @@ public class Docx4jPageNumberApplier {
     }
 
     /**
-     * Возвращает содержимое DEFAULT-части подвала или {@code null},
-     * если DEFAULT-ссылка на подвал отсутствует.
+     * Возвращает все собственные части колонтитула, на которые ссылается
+     * {@code SectPr} секции (DEFAULT, FIRST, EVEN — все, что есть).
+     *
+     * <p>Наследуемые ссылки предыдущих секций не учитываются: обрабатываются
+     * только ссылки, присутствующие в собственном {@code SectPr}.</p>
+     *
+     * @param mainDocumentPart основная часть документа
+     * @param sectPr           свойства секции
+     * @return список собственных частей колонтитула (может быть пустым)
      */
-    private List<Object> contentOfDefaultFooterPartOrNull(
+    private List<HeaderPart> findOwnHeaderParts(
             MainDocumentPart mainDocumentPart,
             SectPr sectPr) {
-        FooterPart part = findDefaultFooterPartOrNull(mainDocumentPart, sectPr);
-        return part == null ? null : part.getJaxbElement().getContent();
+        List<HeaderPart> parts = new ArrayList<>();
+        for (Object ref : sectPr.getEGHdrFtrReferences()) {
+            if (ref instanceof HeaderReference hr) {
+                Part part = resolveReference(mainDocumentPart, hr.getId());
+                if (part instanceof HeaderPart headerPart) {
+                    parts.add(headerPart);
+                }
+            }
+        }
+        return parts;
     }
 
     /**
-     * Возвращает содержимое DEFAULT-части колонтитула или {@code null},
-     * если DEFAULT-ссылка на колонтитул отсутствует.
+     * Возвращает все собственные части подвала, на которые ссылается
+     * {@code SectPr} секции (DEFAULT, FIRST, EVEN — все, что есть).
+     *
+     * <p>Наследуемые ссылки предыдущих секций не учитываются: обрабатываются
+     * только ссылки, присутствующие в собственном {@code SectPr}.</p>
+     *
+     * @param mainDocumentPart основная часть документа
+     * @param sectPr           свойства секции
+     * @return список собственных частей подвала (может быть пустым)
      */
-    private List<Object> contentOfDefaultHeaderPartOrNull(
+    private List<FooterPart> findOwnFooterParts(
             MainDocumentPart mainDocumentPart,
             SectPr sectPr) {
-        HeaderPart part = findDefaultHeaderPartOrNull(mainDocumentPart, sectPr);
-        return part == null ? null : part.getJaxbElement().getContent();
+        List<FooterPart> parts = new ArrayList<>();
+        for (Object ref : sectPr.getEGHdrFtrReferences()) {
+            if (ref instanceof FooterReference fr) {
+                Part part = resolveReference(mainDocumentPart, fr.getId());
+                if (part instanceof FooterPart footerPart) {
+                    parts.add(footerPart);
+                }
+            }
+        }
+        return parts;
     }
 
     /**
-     * Возвращает существующую DEFAULT-часть подвала или {@code null},
-     * если DEFAULT-ссылка отсутствует.
+     * Удаляет поля {@code PAGE} из всех собственных частей обеих позиций
+     * (колонтитула и подвала), если они существуют.
      */
-    private FooterPart findDefaultFooterPartOrNull(
+    private void removePageFieldsFromAllOwnParts(
             MainDocumentPart mainDocumentPart,
             SectPr sectPr) {
-        FooterReference existing = findDefaultReference(sectPr, FooterReference.class);
-        if (existing == null) {
-            return null;
+        for (HeaderPart part : findOwnHeaderParts(mainDocumentPart, sectPr)) {
+            removePageFieldParagraphs(part.getJaxbElement().getContent());
         }
-        Part part = resolveReference(mainDocumentPart, existing.getId());
-        if (part instanceof FooterPart footerPart) {
-            return footerPart;
-        }
-        throw new IllegalStateException(
-                "Ссылка на подвал указывает на часть другого типа: "
-                        + existing.getId());
-    }
-
-    /**
-     * Возвращает существующую DEFAULT-часть колонтитула или {@code null},
-     * если DEFAULT-ссылка отсутствует.
-     */
-    private HeaderPart findDefaultHeaderPartOrNull(
-            MainDocumentPart mainDocumentPart,
-            SectPr sectPr) {
-        HeaderReference existing = findDefaultReference(sectPr, HeaderReference.class);
-        if (existing == null) {
-            return null;
-        }
-        Part part = resolveReference(mainDocumentPart, existing.getId());
-        if (part instanceof HeaderPart headerPart) {
-            return headerPart;
-        }
-        throw new IllegalStateException(
-                "Ссылка на колонтитул указывает на часть другого типа: "
-                        + existing.getId());
-    }
-
-    /**
-     * Удаляет поля {@code PAGE} из обеих DEFAULT-частей (колонтитула и подвала),
-     * если они существуют.
-     */
-    private void removePageFieldsFromBothParts(
-            MainDocumentPart mainDocumentPart,
-            SectPr sectPr) {
-        HeaderPart header = findDefaultHeaderPartOrNull(mainDocumentPart, sectPr);
-        if (header != null) {
-            removePageFieldParagraphs(header.getJaxbElement().getContent());
-        }
-        FooterPart footer = findDefaultFooterPartOrNull(mainDocumentPart, sectPr);
-        if (footer != null) {
-            removePageFieldParagraphs(footer.getJaxbElement().getContent());
+        for (FooterPart part : findOwnFooterParts(mainDocumentPart, sectPr)) {
+            removePageFieldParagraphs(part.getJaxbElement().getContent());
         }
     }
 
