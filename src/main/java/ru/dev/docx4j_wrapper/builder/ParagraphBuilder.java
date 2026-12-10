@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TextRun;
+import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
@@ -44,6 +45,7 @@ public final class ParagraphBuilder {
     private BigInteger spacingBefore;
     private BigInteger spacingAfter;
     private Boolean keepNext;
+    private NumberingReference numbering;
 
     /**
      * Добавляет текст без индивидуального форматирования.
@@ -103,6 +105,17 @@ public final class ParagraphBuilder {
     }
 
     /**
+     * Устанавливает ссылку на нумерацию списка.
+     *
+     * @param numbering ссылка на нумерацию; {@code null} — без нумерации
+     * @return этот билдер
+     */
+    public ParagraphBuilder numbering(NumberingReference numbering) {
+        this.numbering = numbering;
+        return this;
+    }
+
+    /**
      * Создаёт независимую модель абзаца.
      */
     public ParagraphContent build() {
@@ -113,7 +126,8 @@ public final class ParagraphBuilder {
             firstLineIndent,
             spacingBefore,
             spacingAfter,
-            keepNext
+            keepNext,
+            numbering
         );
 
         return new ParagraphContent(runs, settings);

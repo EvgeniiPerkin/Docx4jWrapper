@@ -21,6 +21,7 @@ import org.docx4j.wml.UnderlineEnumeration;
 
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TextRun;
+import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
@@ -28,9 +29,15 @@ import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 public final class Docx4jParagraphApplier {
 
     private final ObjectFactory factory;
+    private final Docx4jNumberingApplier numberingApplier;
 
     public Docx4jParagraphApplier() {
+        this(null);
+    }
+
+    public Docx4jParagraphApplier(Docx4jNumberingApplier numberingApplier) {
         this.factory = Context.getWmlObjectFactory();
+        this.numberingApplier = numberingApplier;
     }
 
     public P apply(ParagraphContent content) {
@@ -84,6 +91,8 @@ public final class Docx4jParagraphApplier {
             pPr.setKeepNext(keepNext);
         }
 
+        applyNumbering(pPr, settings);
+
         paragraph.setPPr(pPr);
     }
 
@@ -91,6 +100,28 @@ public final class Docx4jParagraphApplier {
         return settings.getLeftIndent() != null
             || settings.getRightIndent() != null
             || settings.getFirstLineIndent() != null;
+    }
+
+    private void applyNumbering(PPr pPr, ParagraphSettings settings) {
+        NumberingReference numbering = settings.getNumbering();
+        if (numbering == null || numberingApplier == null) {
+            return;
+        }
+
+        BigInteger numId = numberingApplier.register(
+                numbering.getDefinition());
+
+        PPrBase.NumPr numPr = factory.createPPrBaseNumPr();
+
+        PPrBase.NumPr.Ilvl ilvl = factory.createPPrBaseNumPrIlvl();
+        ilvl.setVal(BigInteger.valueOf(numbering.getLevel()));
+        numPr.setIlvl(ilvl);
+
+        PPrBase.NumPr.NumId numIdElement = factory.createPPrBaseNumPrNumId();
+        numIdElement.setVal(numId);
+        numPr.setNumId(numIdElement);
+
+        pPr.setNumPr(numPr);
     }
 
     private R applyTextRun(TextRun textRun) {

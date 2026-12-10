@@ -14,7 +14,7 @@ public final class ContentBuilder {
     private final Docx4jContentApplier contentApplier;
 
     public ContentBuilder(DocumentContext context) {
-        this(context, new Docx4jContentApplier());
+        this(context, new Docx4jContentApplier(context));
     }
 
     public ContentBuilder(

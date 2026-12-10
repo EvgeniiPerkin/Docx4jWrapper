@@ -5,6 +5,7 @@ import java.util.Objects;
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
+import ru.dev.docx4j_wrapper.core.DocumentContext;
 
 /*
 Object временный вариант, который не рекомендуестя оставлять в финальной архитектуре. 
@@ -18,6 +19,14 @@ public final class Docx4jContentApplier {
 
     public Docx4jContentApplier() {
         this(new Docx4jParagraphApplier(), new Docx4jTableApplier());
+    }
+
+    public Docx4jContentApplier(DocumentContext context) {
+        Objects.requireNonNull(context, "DocumentContext must not be null");
+        Docx4jNumberingApplier numberingApplier =
+                new Docx4jNumberingApplier(context);
+        this.paragraphApplier = new Docx4jParagraphApplier(numberingApplier);
+        this.tableApplier = new Docx4jTableApplier();
     }
 
     public Docx4jContentApplier(

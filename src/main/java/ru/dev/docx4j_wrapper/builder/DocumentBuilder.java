@@ -15,6 +15,7 @@ public final class DocumentBuilder {
 
     private final DocumentContext context;
     private final Docx4jSectionApplier sectionApplier;
+    private ContentBuilder contentBuilder;
 
     private final List<SectionSettings> sections = new ArrayList<>();
     private final Set<String> sectionIds = new HashSet<>();
@@ -35,7 +36,10 @@ public final class DocumentBuilder {
     }
 
     public ContentBuilder content() {
-        return new ContentBuilder(context);
+        if (contentBuilder == null) {
+            contentBuilder = new ContentBuilder(context);
+        }
+        return contentBuilder;
     }
     
     public SectionBuilder section() {
