@@ -86,6 +86,7 @@ public final class NumberingBuilder {
         List<NumberingLevel> result = new ArrayList<>();
         for (int i = 0; i <= maxIndex; i++) {
             LevelState state = levels.get(i);
+            validateIndents(i, state);
             result.add(new NumberingLevel(
                     state.numFormat,
                     state.levelText,
@@ -169,6 +170,21 @@ public final class NumberingBuilder {
          */
         public NumberingDefinition build() {
             return NumberingBuilder.this.build();
+        }
+    }
+
+    /**
+     * Проверяет, что {@code textIndent >= numberPosition}, если оба заданы.
+     * Частичная спецификация (только одно значение) допустима.
+     */
+    private void validateIndents(int levelIndex, LevelState state) {
+        if (state.textIndent != null && state.numberPosition != null
+                && state.textIndent.compareTo(state.numberPosition) < 0) {
+            throw new IllegalStateException(
+                    "Level " + levelIndex + ": textIndent ("
+                            + state.textIndent
+                            + ") must be >= numberPosition ("
+                            + state.numberPosition + ")");
         }
     }
 

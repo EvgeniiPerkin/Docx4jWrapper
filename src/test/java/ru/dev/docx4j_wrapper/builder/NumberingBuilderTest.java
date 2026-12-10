@@ -185,7 +185,79 @@ public class NumberingBuilderTest {
     }
 
     // =====================================================================
-    // 7. Null-проверки свойств
+    // 7. Валидация отступов
+    // =====================================================================
+
+    @Test
+    @DisplayName("build() отклоняет textIndent < numberPosition")
+    void textIndentLessThanNumberPosition_throws() {
+        assertThrows(IllegalStateException.class,
+                () -> NumberingBuilder.create()
+                        .level(0)
+                            .numFormat(NumberingFormat.DECIMAL)
+                            .numberPosition(BigInteger.valueOf(1080))
+                            .textIndent(BigInteger.valueOf(720))
+                        .build());
+    }
+
+    @Test
+    @DisplayName("build() допускает textIndent == numberPosition")
+    void textIndentEqualsNumberPosition_ok() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .numFormat(NumberingFormat.DECIMAL)
+                    .numberPosition(BigInteger.valueOf(720))
+                    .textIndent(BigInteger.valueOf(720))
+                .build();
+
+        assertEquals(1, def.getLevels().size());
+        assertEquals(BigInteger.valueOf(720),
+                def.getLevels().get(0).getTextIndent());
+    }
+
+    @Test
+    @DisplayName("build() допускает textIndent > numberPosition")
+    void textIndentGreaterThanNumberPosition_ok() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .numFormat(NumberingFormat.DECIMAL)
+                    .numberPosition(BigInteger.valueOf(720))
+                    .textIndent(BigInteger.valueOf(1080))
+                .build();
+
+        assertEquals(1, def.getLevels().size());
+    }
+
+    @Test
+    @DisplayName("build() допускает частичную спецификацию: только textIndent")
+    void onlyTextIndent_ok() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .numFormat(NumberingFormat.DECIMAL)
+                    .textIndent(BigInteger.valueOf(1080))
+                .build();
+
+        NumberingLevel level = def.getLevels().get(0);
+        assertEquals(BigInteger.valueOf(1080), level.getTextIndent());
+        assertNull(level.getNumberPosition());
+    }
+
+    @Test
+    @DisplayName("build() допускает частичную спецификацию: только numberPosition")
+    void onlyNumberPosition_ok() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .numFormat(NumberingFormat.DECIMAL)
+                    .numberPosition(BigInteger.valueOf(720))
+                .build();
+
+        NumberingLevel level = def.getLevels().get(0);
+        assertEquals(BigInteger.valueOf(720), level.getNumberPosition());
+        assertNull(level.getTextIndent());
+    }
+
+    // =====================================================================
+    // 8. Null-проверки свойств
     // =====================================================================
 
     @Test
