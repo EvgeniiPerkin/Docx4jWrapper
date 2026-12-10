@@ -13,6 +13,7 @@ public class ParagraphSettings {
     private final BigInteger spacingBefore;
     private final BigInteger spacingAfter;
     private final Boolean keepNext;
+    private final NumberingReference numbering;
 
     public ParagraphSettings(
             ParagraphAlignment alignment,
@@ -22,6 +23,19 @@ public class ParagraphSettings {
             BigInteger spacingBefore,
             BigInteger spacingAfter,
             Boolean keepNext) {
+        this(alignment, leftIndent, rightIndent, firstLineIndent,
+                spacingBefore, spacingAfter, keepNext, null);
+    }
+
+    public ParagraphSettings(
+            ParagraphAlignment alignment,
+            BigInteger leftIndent,
+            BigInteger rightIndent,
+            BigInteger firstLineIndent,
+            BigInteger spacingBefore,
+            BigInteger spacingAfter,
+            Boolean keepNext,
+            NumberingReference numbering) {
 
         this.alignment = alignment;
         this.leftIndent = leftIndent;
@@ -30,6 +44,7 @@ public class ParagraphSettings {
         this.spacingBefore = spacingBefore;
         this.spacingAfter = spacingAfter;
         this.keepNext = keepNext;
+        this.numbering = numbering;
     }
 
     public ParagraphAlignment getAlignment() {
@@ -58,5 +73,9 @@ public class ParagraphSettings {
 
     public Boolean getKeepNext() {
         return keepNext;
+    }
+
+    public NumberingReference getNumbering() {
+        return numbering;
     }
 }
