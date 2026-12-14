@@ -59,9 +59,15 @@ public final class Docx4jStyleRegistryApplier {
     }
 
     private void addStyleToDefinitions(Styles styles, ParagraphStyle style) {
-        // Проверка на дубликат
+        // Повторная регистрация собственного стиля идемпотентна:
+        // пропускаем, если styleId занят нашим же стилем с тем же именем.
+        // Конфликт с чужим (например, встроенным) стилем — явная ошибка.
         for (Style existing : styles.getStyle()) {
             if (style.getId().equals(existing.getStyleId())) {
+                if (existing.getName() != null
+                        && style.getName().equals(existing.getName().getVal())) {
+                    return;
+                }
                 throw new IllegalArgumentException(
                         "Style with id '" + style.getId() + "' already exists");
             }
