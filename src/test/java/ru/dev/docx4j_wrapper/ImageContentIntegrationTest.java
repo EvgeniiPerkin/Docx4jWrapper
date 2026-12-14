@@ -1,6 +1,8 @@
 package ru.dev.docx4j_wrapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,7 +11,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.docx4j.dml.wordprocessingDrawing.Anchor;
 import org.docx4j.dml.wordprocessingDrawing.Inline;
+import org.docx4j.dml.wordprocessingDrawing.STRelFromH;
+import org.docx4j.dml.wordprocessingDrawing.STRelFromV;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +25,8 @@ import jakarta.xml.bind.JAXBElement;
 import ru.dev.docx4j_wrapper.builder.ContentBuilder;
 import ru.dev.docx4j_wrapper.builder.ImageContentBuilder;
 import ru.dev.docx4j_wrapper.content.ImageContent;
+import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
+import ru.dev.docx4j_wrapper.settings.enums.WrapType;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 
@@ -93,6 +100,134 @@ class ImageContentIntegrationTest {
             assertTrue(ids.add(inline.getDocPr().getId()),
                     "Duplicate docPr id: " + inline.getDocPr().getId());
         }
+    }
+
+    private static ImageContent floatingImage(String name, String altText,
+            long x, long y, WrapType wrapType) {
+        return ImageContentBuilder.create()
+                .data(PNG_1X1)
+                .name(name)
+                .altText(altText)
+                .widthEmu(3810000L)
+                .heightEmu(2857500L)
+                .placement(ImagePlacement.FLOATING)
+                .horizontalPositionEmu(x)
+                .verticalPositionEmu(y)
+                .wrapType(wrapType)
+                .build();
+    }
+
+    @Test
+    @DisplayName("Несколько FLOATING-изображений переживают save/load: anchor, координаты, обтекание")
+    void floatingImagesSurviveSaveReload(@TempDir Path tempDir) throws Exception {
+        contentBuilder.add(floatingImage("sq.png", "Квадрат", 914400L, 1828800L, WrapType.SQUARE));
+        contentBuilder.add(floatingImage("tight.png", "Плотное", 0L, 0L, WrapType.TIGHT));
+        contentBuilder.add(floatingImage("tb.png", "Сверху и снизу", 2743200L, 914400L, WrapType.TOP_AND_BOTTOM));
+        contentBuilder.add(floatingImage("behind.png", "Позади", 1828800L, 2743200L, WrapType.BEHIND_TEXT));
+        contentBuilder.add(floatingImage("front.png", "Впереди", 3657600L, 0L, WrapType.IN_FRONT_OF_TEXT));
+
+        Path file = tempDir.resolve("floating.docx");
+        context.getWordPackage().save(file.toFile());
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file.toFile());
+
+        long mediaParts = reloaded.getParts().getParts().values().stream()
+                .filter(part -> part.getPartName().toString()
+                        .startsWith("/word/media/"))
+                .count();
+        assertEquals(5L, mediaParts);
+
+        List<Anchor> anchors = extractAnchors(reloaded);
+        assertEquals(5, anchors.size());
+        assertEquals(0, extractInlines(reloaded).size());
+
+        long[] xs = {914400L, 0L, 2743200L, 1828800L, 3657600L};
+        long[] ys = {1828800L, 0L, 914400L, 2743200L, 0L};
+        for (int i = 0; i < anchors.size(); i++) {
+            Anchor anchor = anchors.get(i);
+            assertEquals(STRelFromH.PAGE, anchor.getPositionH().getRelativeFrom());
+            assertEquals(STRelFromV.PAGE, anchor.getPositionV().getRelativeFrom());
+            assertEquals(xs[i], anchor.getPositionH().getPosOffset().longValue());
+            assertEquals(ys[i], anchor.getPositionV().getPosOffset().longValue());
+            assertEquals(3810000L, anchor.getExtent().getCx());
+            assertEquals(2857500L, anchor.getExtent().getCy());
+            assertNotNull(anchor.getGraphic());
+            assertNotNull(anchor.getGraphic().getGraphicData().getPic());
+            assertNotNull(anchor.getGraphic().getGraphicData().getPic()
+                    .getBlipFill().getBlip().getEmbed());
+        }
+
+        // Обтекание: у каждого варианта свой wrap-элемент.
+        assertNotNull(anchors.get(0).getWrapSquare());
+        assertNotNull(anchors.get(1).getWrapTight());
+        assertNotNull(anchors.get(2).getWrapTopAndBottom());
+        assertNotNull(anchors.get(3).getWrapThrough());
+        assertNotNull(anchors.get(4).getWrapThrough());
+
+        // behindDoc только у BEHIND_TEXT.
+        assertTrue(anchors.get(3).isBehindDoc());
+        assertFalse(anchors.get(0).isBehindDoc());
+        assertFalse(anchors.get(1).isBehindDoc());
+        assertFalse(anchors.get(2).isBehindDoc());
+        assertFalse(anchors.get(4).isBehindDoc());
+
+        // name, altText, уникальность id.
+        assertEquals("sq.png", anchors.get(0).getDocPr().getName());
+        assertEquals("Квадрат", anchors.get(0).getDocPr().getDescr());
+        Set<Long> ids = new HashSet<>();
+        for (Anchor anchor : anchors) {
+            assertTrue(ids.add(anchor.getDocPr().getId()),
+                    "Duplicate docPr id: " + anchor.getDocPr().getId());
+        }
+    }
+
+    @Test
+    @DisplayName("Смешанный документ INLINE + FLOATING: inline и anchor сохраняются раздельно")
+    void mixedInlineAndFloatingSurviveSaveReload(@TempDir Path tempDir) throws Exception {
+        contentBuilder.add(image("inline.png", "Inline", 914400L, 914400L));
+        contentBuilder.add(floatingImage("float.png", "Float", 914400L, 914400L, WrapType.SQUARE));
+
+        Path file = tempDir.resolve("mixed.docx");
+        context.getWordPackage().save(file.toFile());
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file.toFile());
+
+        List<Inline> inlines = extractInlines(reloaded);
+        List<Anchor> anchors = extractAnchors(reloaded);
+        assertEquals(1, inlines.size());
+        assertEquals(1, anchors.size());
+
+        assertEquals("inline.png", inlines.get(0).getDocPr().getName());
+        assertEquals(914400L, inlines.get(0).getExtent().getCx());
+
+        Anchor anchor = anchors.get(0);
+        assertEquals("float.png", anchor.getDocPr().getName());
+        assertEquals(STRelFromH.PAGE, anchor.getPositionH().getRelativeFrom());
+        assertEquals(914400L, anchor.getPositionH().getPosOffset().longValue());
+        assertNotNull(anchor.getWrapSquare());
+        assertNotNull(anchor.getGraphic().getGraphicData().getPic()
+                .getBlipFill().getBlip().getEmbed());
+
+        assertNotEquals(inlines.get(0).getDocPr().getId(),
+                anchor.getDocPr().getId());
+    }
+
+    private List<Anchor> extractAnchors(WordprocessingMLPackage wordPackage) {
+        return wordPackage.getMainDocumentPart()
+                .getJaxbElement().getBody().getContent().stream()
+                .filter(element -> element instanceof org.docx4j.wml.P)
+                .map(element -> (org.docx4j.wml.P) element)
+                .flatMap(p -> p.getContent().stream())
+                .filter(element -> element instanceof org.docx4j.wml.R)
+                .flatMap(r -> ((org.docx4j.wml.R) r).getContent().stream())
+                .map(element -> element instanceof JAXBElement<?> jaxb
+                        ? jaxb.getValue() : element)
+                .filter(value -> value instanceof org.docx4j.wml.Drawing)
+                .map(value -> (org.docx4j.wml.Drawing) value)
+                .flatMap(drawing -> drawing.getAnchorOrInline().stream())
+                .map(element -> element instanceof JAXBElement<?> jaxb
+                        ? jaxb.getValue() : element)
+                .filter(Anchor.class::isInstance)
+                .map(Anchor.class::cast)
+                .toList();
     }
 
     @Test
