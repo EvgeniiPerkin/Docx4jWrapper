@@ -165,7 +165,7 @@ public final class DocumentBuilder {
             if (!visited.add(current.getId())) {
                 throw new IllegalStateException(
                         "Circular style inheritance detected at style id '"
-                        + current.getId() + "'"));
+                        + current.getId() + "'");
             }
 
             String basedOn = current.getBasedOn();
@@ -178,7 +178,7 @@ public final class DocumentBuilder {
                 throw new IllegalStateException(
                         "Style id '" + current.getId()
                         + "' references unregistered basedOn style '"
-                        + basedOn + "'"));
+                        + basedOn + "'");
             }
 
             current = parent;
