@@ -11,9 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
-
-import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.ParagraphStyle;
 import ru.dev.docx4j_wrapper.settings.enums.StyleType;
 
@@ -24,8 +22,7 @@ class DocumentStyleRegistryTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
-        builder = new DocumentBuilder(new DocumentContext(pkg));
+        builder = new DocumentBuilder(DocumentFactory.create());
     }
 
     private ParagraphStyle style(String id, String basedOn) {
