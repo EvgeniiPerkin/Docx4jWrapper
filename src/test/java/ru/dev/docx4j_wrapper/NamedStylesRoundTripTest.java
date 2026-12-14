@@ -3,7 +3,6 @@ package ru.dev.docx4j_wrapper;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.File;
-import java.util.List;
 
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.JcEnumeration;
@@ -19,7 +18,6 @@ import ru.dev.docx4j_wrapper.builder.StyleBuilder;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.ParagraphStyle;
-import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
 class NamedStylesRoundTripTest {

@@ -3,7 +3,6 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.File;
-import java.util.Set;
 
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.P;
@@ -16,7 +15,6 @@ import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
 import ru.dev.docx4j_wrapper.builder.ParagraphStyleBuilder;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
-import ru.dev.docx4j_wrapper.settings.ParagraphStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
 class Docx4jParagraphStyleReferenceTest {
