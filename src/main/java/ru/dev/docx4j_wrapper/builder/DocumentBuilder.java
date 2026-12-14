@@ -3,13 +3,17 @@ package ru.dev.docx4j_wrapper.builder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jSectionApplier;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.settings.ParagraphStyle;
 import ru.dev.docx4j_wrapper.settings.SectionSettings;
+import ru.dev.docx4j_wrapper.settings.enums.StyleType;
 
 public final class DocumentBuilder {
 
@@ -19,6 +23,9 @@ public final class DocumentBuilder {
 
     private final List<SectionSettings> sections = new ArrayList<>();
     private final Set<String> sectionIds = new HashSet<>();
+
+    private final List<ParagraphStyle> styles = new ArrayList<>();
+    private final Map<String, ParagraphStyle> stylesById = new LinkedHashMap<>();
 
     public DocumentBuilder(DocumentContext context) {
         this(context, new Docx4jSectionApplier());
@@ -87,5 +94,94 @@ public final class DocumentBuilder {
 
     public List<SectionSettings> getSections() {
         return Collections.unmodifiableList(sections);
+    }
+
+    /**
+     * Регистрирует именованный стиль в контексте документа.
+     *
+     * <p>Стили можно регистрировать в любом порядке: ссылки {@code basedOn}
+     * и циклы наследования проверяются позже, при применении документа
+     * (см. {@link #validateStyles()}).
+     *
+     * @param style описание стиля; {@code null} запрещён
+     * @return этот билдер (fluent-цепочка)
+     * @throws IllegalArgumentException если {@code style == null} или
+     *         стиль с таким {@code id} уже зарегистрирован
+     */
+    public DocumentBuilder addStyle(ParagraphStyle style) {
+
+        Objects.requireNonNull(style, "ParagraphStyle must not be null");
+
+        if (stylesById.containsKey(style.getId())) {
+            throw new IllegalArgumentException(
+                    "Style with id '" + style.getId() + "' already exists");
+        }
+
+        styles.add(style);
+        stylesById.put(style.getId(), style);
+        return this;
+    }
+
+    /**
+     * Возвращает зарегистрированные стили в порядке регистрации.
+     */
+    public List<ParagraphStyle> getStyles() {
+        return Collections.unmodifiableList(styles);
+    }
+
+    /**
+     * Проверяет целостность реестра стилей: тип стиля, existence и
+     * отсутствие циклов в цепочках {@code basedOn}.
+     *
+     * <p>Вызывается перед применением документа; не вызывается при
+     * {@link #addStyle(ParagraphStyle)}, чтобы стили можно было
+     * регистрировать в любом порядке.
+     *
+     * @throws IllegalStateException если тип стиля не {@code PARAGRAPH},
+     *         {@code basedOn} ссылается на незарегистрированный стиль или
+     *         обнаружен цикл наследования (включая самоссылку)
+     */
+    public void validateStyles() {
+
+        for (ParagraphStyle style : styles) {
+
+            if (style.getStyleType() != StyleType.PARAGRAPH) {
+                throw new IllegalStateException(
+                        "Unsupported style type " + style.getStyleType()
+                        + " for style id '" + style.getId() + "'");
+            }
+        }
+
+        for (ParagraphStyle style : styles) {
+            validateBasedOnChain(style);
+        }
+    }
+
+    private void validateBasedOnChain(ParagraphStyle style) {
+        Set<String> visited = new HashSet<>();
+        ParagraphStyle current = style;
+
+        while (current != null) {
+            if (!visited.add(current.getId())) {
+                throw new IllegalStateException(
+                        "Circular style inheritance detected at style id '"
+                        + current.getId() + "'"));
+            }
+
+            String basedOn = current.getBasedOn();
+            if (basedOn == null) {
+                return;
+            }
+
+            ParagraphStyle parent = stylesById.get(basedOn);
+            if (parent == null) {
+                throw new IllegalStateException(
+                        "Style id '" + current.getId()
+                        + "' references unregistered basedOn style '"
+                        + basedOn + "'"));
+            }
+
+            current = parent;
+        }
     }
 }
