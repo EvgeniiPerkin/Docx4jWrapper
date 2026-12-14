@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
+import ru.dev.docx4j_wrapper.settings.enums.WrapType;
 
 /**
  * Тесты билдера ImageContentBuilder.
@@ -299,5 +300,106 @@ class ImageContentBuilderTest {
 
         assertEquals(ImagePlacement.INLINE, content.getPlacement());
         assertArrayEquals(DATA, content.getData());
+    }
+
+    // =====================================================================
+    // FLOATING
+    // =====================================================================
+
+    private static ImageContentBuilder floating() {
+        return valid()
+                .placement(ImagePlacement.FLOATING)
+                .horizontalPositionEmu(914400L)
+                .verticalPositionEmu(1828800L)
+                .wrapType(WrapType.SQUARE);
+    }
+
+    @Test
+    @DisplayName("placement по умолчанию INLINE")
+    void placement_defaultIsInline() {
+        assertEquals(ImagePlacement.INLINE, valid().build().getPlacement());
+    }
+
+    @Test
+    @DisplayName("FLOATING сохраняет координаты и wrap")
+    void floating_savesCoordinatesAndWrap() {
+        for (WrapType wrap : WrapType.values()) {
+            ImageContent content = valid()
+                    .placement(ImagePlacement.FLOATING)
+                    .horizontalPositionEmu(914400L)
+                    .verticalPositionEmu(1828800L)
+                    .wrapType(wrap)
+                    .build();
+
+            assertEquals(ImagePlacement.FLOATING, content.getPlacement());
+            assertEquals(914400L, content.getHorizontalPositionEmu());
+            assertEquals(1828800L, content.getVerticalPositionEmu());
+            assertEquals(wrap, content.getWrapType());
+        }
+    }
+
+    @Test
+    @DisplayName("Координата 0 допустима")
+    void coordinates_acceptZero() {
+        ImageContent content = valid()
+                .placement(ImagePlacement.FLOATING)
+                .horizontalPositionEmu(0L)
+                .verticalPositionEmu(0L)
+                .wrapType(WrapType.TOP_AND_BOTTOM)
+                .build();
+
+        assertEquals(0L, content.getHorizontalPositionEmu());
+        assertEquals(0L, content.getVerticalPositionEmu());
+    }
+
+    @Test
+    @DisplayName("Отрицательная координата отклоняется в сеттере")
+    void coordinates_rejectNegative() {
+        IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class,
+                () -> valid().horizontalPositionEmu(-1L));
+        assertEquals("HorizontalPositionEmu must not be negative",
+                ex1.getMessage());
+
+        IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class,
+                () -> valid().verticalPositionEmu(-1L));
+        assertEquals("VerticalPositionEmu must not be negative",
+                ex2.getMessage());
+    }
+
+    @Test
+    @DisplayName("placement(null) и wrapType(null) отклоняются")
+    void setters_rejectNull() {
+        assertThrows(NullPointerException.class,
+                () -> valid().placement(null));
+        assertThrows(NullPointerException.class,
+                () -> floating().wrapType(null));
+    }
+
+    @Test
+    @DisplayName("build() FLOATING без координат/wrap отклоняется")
+    void build_floatingRejectsIncomplete() {
+        assertThrows(IllegalStateException.class,
+                () -> valid().placement(ImagePlacement.FLOATING).build());
+        assertThrows(IllegalStateException.class,
+                () -> valid().placement(ImagePlacement.FLOATING)
+                        .horizontalPositionEmu(0L)
+                        .wrapType(WrapType.SQUARE)
+                        .build());
+        assertThrows(IllegalStateException.class,
+                () -> valid().placement(ImagePlacement.FLOATING)
+                        .verticalPositionEmu(0L)
+                        .wrapType(WrapType.SQUARE)
+                        .build());
+    }
+
+    @Test
+    @DisplayName("build() INLINE с координатами/wrap отклоняется")
+    void build_inlineRejectsCoordinatesAndWrap() {
+        assertThrows(IllegalStateException.class,
+                () -> valid().horizontalPositionEmu(0L).build());
+        assertThrows(IllegalStateException.class,
+                () -> valid().verticalPositionEmu(0L).build());
+        assertThrows(IllegalStateException.class,
+                () -> valid().wrapType(WrapType.SQUARE).build());
     }
 }
