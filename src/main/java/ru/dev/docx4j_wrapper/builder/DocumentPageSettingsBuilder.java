@@ -9,6 +9,18 @@ import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.STPageOrientation;
 import org.docx4j.wml.SectPr;
 
+/**
+ * Альтернативный путь настройки страницы: пишет {@code w:pgSz}/{@code w:pgMar}
+ * напрямую в пакет, обходя модель.
+ *
+ * @deprecated Используйте путь модели: {@link PageLayoutBuilder} →
+ * {@link ru.dev.docx4j_wrapper.settings.PageSettings} →
+ * {@code SectionSettings} (применяется {@code Docx4jPageLayoutApplier}):
+ * формат и произвольный размер страницы, ориентация, поля, gutter,
+ * отступы колонтитулов, флаги разных страниц, рамка, вертикальное
+ * выравнивание. Удаление — отдельное решение о совместимости.
+ */
+@Deprecated
 public class DocumentPageSettingsBuilder {
 
     public enum PageFormat {
