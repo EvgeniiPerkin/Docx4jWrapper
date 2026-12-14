@@ -10,6 +10,7 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
+import ru.dev.docx4j_wrapper.settings.enums.WrapType;
 
 /**
  * Флюентный билдер {@link ImageContent} — модели изображения
@@ -54,6 +55,10 @@ public final class ImageContentBuilder {
     private String altText;
     private Long widthEmu;
     private Long heightEmu;
+    private ImagePlacement placement = ImagePlacement.INLINE;
+    private Long horizontalPositionEmu;
+    private Long verticalPositionEmu;
+    private WrapType wrapType;
 
     private ImageContentBuilder() {
     }
@@ -258,12 +263,75 @@ public final class ImageContentBuilder {
     }
 
     /**
+     * Задаёт способ размещения изображения.
+     *
+     * <p>По умолчанию — {@link ImagePlacement#INLINE}.</p>
+     *
+     * @param placement способ размещения; не {@code null}
+     * @throws NullPointerException если {@code placement} — {@code null}
+     * @return этот билдер
+     */
+    public ImageContentBuilder placement(ImagePlacement placement) {
+        Objects.requireNonNull(placement, "Placement must not be null");
+        this.placement = placement;
+        return this;
+    }
+
+    /**
+     * Задаёт горизонтальную координату в EMU относительно страницы.
+     *
+     * <p>Действует только при {@link ImagePlacement#FLOATING}.</p>
+     *
+     * @param horizontalPositionEmu координата; неотрицательная (ноль допустим)
+     * @throws IllegalArgumentException если значение отрицательное
+     * @return этот билдер
+     */
+    public ImageContentBuilder horizontalPositionEmu(long horizontalPositionEmu) {
+        requireNonNegative(horizontalPositionEmu, "HorizontalPositionEmu");
+        this.horizontalPositionEmu = horizontalPositionEmu;
+        return this;
+    }
+
+    /**
+     * Задаёт вертикальную координату в EMU относительно страницы.
+     *
+     * <p>Действует только при {@link ImagePlacement#FLOATING}.</p>
+     *
+     * @param verticalPositionEmu координата; неотрицательная (ноль допустим)
+     * @throws IllegalArgumentException если значение отрицательное
+     * @return этот билдер
+     */
+    public ImageContentBuilder verticalPositionEmu(long verticalPositionEmu) {
+        requireNonNegative(verticalPositionEmu, "VerticalPositionEmu");
+        this.verticalPositionEmu = verticalPositionEmu;
+        return this;
+    }
+
+    /**
+     * Задаёт тип обтекания текста.
+     *
+     * <p>Действует только при {@link ImagePlacement#FLOATING}.</p>
+     *
+     * @param wrapType тип обтекания; не {@code null}
+     * @throws NullPointerException если {@code wrapType} — {@code null}
+     * @return этот билдер
+     */
+    public ImageContentBuilder wrapType(WrapType wrapType) {
+        Objects.requireNonNull(wrapType, "WrapType must not be null");
+        this.wrapType = wrapType;
+        return this;
+    }
+
+    /**
      * Собирает неизменяемую модель изображения.
      *
-     * <p>Размещение — {@link ImagePlacement#INLINE}.</p>
+     * <p>Размещение — {@link ImagePlacement#INLINE} (по умолчанию).
+     * При FLOATING координаты и wrap обязательны; при INLINE они
+     * должны отсутствовать.</p>
      *
      * @return модель {@link ImageContent}
-     * @throws IllegalStateException если данные или обе стороны не заданы
+     * @throws IllegalStateException если данные, обе стороны или параметры
+     *         размещения не заданы
      */
     public ImageContent build() {
         if (data == null) {
@@ -275,9 +343,31 @@ public final class ImageContentBuilder {
                     "Image dimensions must be set: call width/height methods");
         }
 
-        // INLINE: координаты и wrap не задаются (валидация комбинаций в модели).
+        validatePlacement();
+
         return new ImageContent(data, name, altText, widthEmu, heightEmu,
-                ImagePlacement.INLINE, null, null, null);
+                placement, horizontalPositionEmu, verticalPositionEmu,
+                wrapType);
+    }
+
+    private void validatePlacement() {
+        if (placement == ImagePlacement.INLINE) {
+            if (horizontalPositionEmu != null
+                    || verticalPositionEmu != null
+                    || wrapType != null) {
+                throw new IllegalStateException(
+                        "Position and wrap must not be set for INLINE placement");
+            }
+            return;
+        }
+
+        if (horizontalPositionEmu == null
+                || verticalPositionEmu == null
+                || wrapType == null) {
+            throw new IllegalStateException(
+                    "Horizontal position, vertical position and wrap "
+                    + "must be set for FLOATING placement");
+        }
     }
 
     /**
@@ -307,6 +397,13 @@ public final class ImageContentBuilder {
         if (value <= 0) {
             throw new IllegalArgumentException(
                     fieldName + " must be greater than zero");
+        }
+    }
+
+    private static void requireNonNegative(long value, String fieldName) {
+        if (value < 0) {
+            throw new IllegalArgumentException(
+                    fieldName + " must not be negative");
         }
     }
 }
