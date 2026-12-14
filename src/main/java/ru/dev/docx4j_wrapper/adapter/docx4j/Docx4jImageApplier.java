@@ -2,7 +2,31 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.docx4j.dml.CTBlipFillProperties;
+import org.docx4j.dml.CTBlip;
+import org.docx4j.dml.CTNonVisualDrawingProps;
+import org.docx4j.dml.CTNonVisualPictureProperties;
+import org.docx4j.dml.CTPositiveSize2D;
+import org.docx4j.dml.CTPresetGeometry2D;
+import org.docx4j.dml.CTPoint2D;
+import org.docx4j.dml.CTShapeProperties;
+import org.docx4j.dml.CTStretchInfoProperties;
+import org.docx4j.dml.CTTransform2D;
+import org.docx4j.dml.Graphic;
+import org.docx4j.dml.GraphicData;
+import org.docx4j.dml.STShapeType;
+import org.docx4j.dml.picture.CTPictureNonVisual;
+import org.docx4j.dml.picture.Pic;
+import org.docx4j.dml.wordprocessingDrawing.Anchor;
+import org.docx4j.dml.wordprocessingDrawing.CTPosH;
+import org.docx4j.dml.wordprocessingDrawing.CTPosV;
+import org.docx4j.dml.wordprocessingDrawing.CTWrapSquare;
+import org.docx4j.dml.wordprocessingDrawing.CTWrapThrough;
+import org.docx4j.dml.wordprocessingDrawing.CTWrapTight;
+import org.docx4j.dml.wordprocessingDrawing.CTWrapTopBottom;
 import org.docx4j.dml.wordprocessingDrawing.Inline;
+import org.docx4j.dml.wordprocessingDrawing.STRelFromH;
+import org.docx4j.dml.wordprocessingDrawing.STRelFromV;
 import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage;
 import org.docx4j.wml.Drawing;
 import org.docx4j.wml.ObjectFactory;
@@ -11,6 +35,8 @@ import org.docx4j.wml.R;
 
 import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
+import ru.dev.docx4j_wrapper.settings.enums.WrapType;
 
 /**
  * Превращает {@link ImageContent} в wml-структуру docx4j.
@@ -28,9 +54,8 @@ import ru.dev.docx4j_wrapper.core.DocumentContext;
  *   <li>обёртывание в {@code w:r} и {@code w:p}.</li>
  * </ol>
  *
- * <p>Поддерживается только inline-размещение ({@link
- * org.docx4j_wrapper.settings.enums.ImagePlacement#INLINE}). Floating,
- * обтекание и позиционирование — будущие этапы.</p>
+ * <p>Поддерживается INLINE ({@code wp:inline}) и FLOATING
+ * ({@code wp:anchor} с позиционированием относительно страницы).</p>
  *
  * <p><b>Идентификаторы.</b> {@code wp:docPr@id} и {@code pic:cNvPr@id}
  * генерируются счётчиком на уровне экземпляра applier'а (не глобальный
@@ -80,19 +105,13 @@ public final class Docx4jImageApplier {
             throw new NullPointerException("Content must not be null");
         }
 
-        if (content.getPlacement()
-                != ru.dev.docx4j_wrapper.settings.enums.ImagePlacement.INLINE) {
-            throw new IllegalArgumentException(
-                    "Only ImagePlacement.INLINE is supported");
-        }
-
         try {
             // 1. ImagePart + relationship (docx4j определяет формат сам).
             BinaryPartAbstractImage imagePart =
                     BinaryPartAbstractImage.createImagePart(
                             context.getWordPackage(), content.getData());
 
-            // 2. wp:inline штатным API; r:embed — из relationship.
+            // 2. Метаданные и идентификаторы.
             String name = content.getName() != null
                     ? content.getName()
                     : "image";
@@ -101,33 +120,173 @@ public final class Docx4jImageApplier {
                     : name;
 
             int docPrId = idCounter.getAndIncrement();
-            Inline inline = imagePart.createImageInline(
-                    name,      // wp:docPr/@name
-                    altText,   // wp:docPr/@descr
-                    docPrId,   // wp:docPr/@id
-                    docPrId,   // pic:cNvPr/@id
-                    content.getWidthEmu(),
-                    content.getHeightEmu(),
-                    false      // embed, не link
-            );
 
-            // 3. w:r > w:drawing > wp:inline.
-            Drawing drawing = factory.createDrawing();
-            drawing.getAnchorOrInline().add(inline);
+            if (content.getPlacement() == ImagePlacement.FLOATING) {
+                return buildFloatingParagraph(content, imagePart,
+                        name, altText, docPrId);
+            }
 
-            // У R нет прямого сеттера drawing — добавляем
-            // JAXBElement<w:drawing> через ObjectFactory.createRDrawing.
-            R run = factory.createR();
-            run.getContent().add(factory.createRDrawing(drawing));
-            P paragraph = factory.createP();
-            paragraph.getContent().add(run);
-
-            return paragraph;
+            return buildInlineParagraph(content, imagePart,
+                    name, altText, docPrId);
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
             throw new IllegalStateException(
                     "Failed to apply image to document", e);
         }
+    }
+
+    /** INLINE: wp:inline штатным API, без изменений. */
+    private P buildInlineParagraph(ImageContent content,
+            BinaryPartAbstractImage imagePart,
+            String name, String altText, int docPrId) throws Exception {
+        Inline inline = imagePart.createImageInline(
+                name,      // wp:docPr/@name
+                altText,   // wp:docPr/@descr
+                docPrId,   // wp:docPr/@id
+                docPrId,   // pic:cNvPr/@id
+                content.getWidthEmu(),
+                content.getHeightEmu(),
+                false      // embed, не link
+        );
+
+        Drawing drawing = factory.createDrawing();
+        drawing.getAnchorOrInline().add(inline);
+
+        R run = factory.createR();
+        run.getContent().add(factory.createRDrawing(drawing));
+        P paragraph = factory.createP();
+        paragraph.getContent().add(run);
+        return paragraph;
+    }
+
+    /**
+     * FLOATING: {@code wp:anchor}, собранный штатными JAXB-классами
+     * docx4j 17.3.5. Координаты — относительно страницы, EMU.
+     * Графика {@code pic:pic} повторяет структуру, создаваемую
+     * {@code BinaryPartAbstractImage.createImageInline}, но с
+     * relationship id из созданного image part.
+     */
+    private P buildFloatingParagraph(ImageContent content,
+            BinaryPartAbstractImage imagePart,
+            String name, String altText, int docPrId) {
+        Anchor anchor = new Anchor();
+
+        // Позиционирование относительно страницы.
+        CTPosH posH = new CTPosH();
+        posH.setRelativeFrom(STRelFromH.PAGE);
+        posH.setPosOffset(content.getHorizontalPositionEmu().intValue());
+        anchor.setPositionH(posH);
+
+        CTPosV posV = new CTPosV();
+        posV.setRelativeFrom(STRelFromV.PAGE);
+        posV.setPosOffset(content.getVerticalPositionEmu().intValue());
+        anchor.setPositionV(posV);
+
+        // Размеры.
+        CTPositiveSize2D extent = new CTPositiveSize2D();
+        extent.setCx(content.getWidthEmu());
+        extent.setCy(content.getHeightEmu());
+        anchor.setExtent(extent);
+
+        // Обтекание: ровно один wrap-элемент; behindDoc только
+        // для BEHIND_TEXT.
+        WrapType wrap = content.getWrapType();
+        boolean behind = wrap == WrapType.BEHIND_TEXT;
+        anchor.setBehindDoc(behind);
+        switch (wrap) {
+            case SQUARE -> {
+                anchor.setWrapSquare(new CTWrapSquare());
+            }
+            case TIGHT -> {
+                anchor.setWrapTight(new CTWrapTight());
+            }
+            case TOP_AND_BOTTOM -> {
+                anchor.setWrapTopAndBottom(new CTWrapTopBottom());
+            }
+            case BEHIND_TEXT, IN_FRONT_OF_TEXT -> {
+                // В OOXML обтекание «сзади/спереди» выражается
+                // через wp:wrapThrough + behindDoc.
+                anchor.setWrapThrough(new CTWrapThrough());
+            }
+        }
+
+        anchor.setDocPr(createDocPr(name, altText, docPrId));
+        anchor.setGraphic(buildPictureGraphic(imagePart,
+                name, docPrId, content.getWidthEmu(),
+                content.getHeightEmu()));
+
+        Drawing drawing = factory.createDrawing();
+        drawing.getAnchorOrInline().add(anchor);
+
+        R run = factory.createR();
+        run.getContent().add(factory.createRDrawing(drawing));
+        P paragraph = factory.createP();
+        paragraph.getContent().add(run);
+        return paragraph;
+    }
+
+    /** {@code wp:docPr}: id, name, descr. */
+    private CTNonVisualDrawingProps createDocPr(
+            String name, String altText, int docPrId) {
+        CTNonVisualDrawingProps docPr = new CTNonVisualDrawingProps();
+        docPr.setId(docPrId);
+        docPr.setName(name);
+        docPr.setDescr(altText);
+        return docPr;
+    }
+
+    /** {@code a:graphic > a:graphicData > pic:pic} со ссылкой на
+     * relationship созданного image part. */
+    private Graphic buildPictureGraphic(BinaryPartAbstractImage imagePart,
+            String name, int picId, long cx, long cy) {
+        String relId = imagePart.getRelLast().getId();
+
+        CTBlip blip = new CTBlip();
+        blip.setEmbed(relId);
+        CTStretchInfoProperties stretch = new CTStretchInfoProperties();
+        stretch.setFillRect(new org.docx4j.dml.CTRelativeRect());
+
+        CTBlipFillProperties blipFill = new CTBlipFillProperties();
+        blipFill.setBlip(blip);
+        blipFill.setStretch(stretch);
+
+        CTPoint2D off = new CTPoint2D();
+        off.setX(0L);
+        off.setY(0L);
+        CTPositiveSize2D ext = new CTPositiveSize2D();
+        ext.setCx(cx);
+        ext.setCy(cy);
+        CTTransform2D xfrm = new CTTransform2D();
+        xfrm.setOff(off);
+        xfrm.setExt(ext);
+
+        CTPresetGeometry2D prstGeom = new CTPresetGeometry2D();
+        prstGeom.setPrst(STShapeType.RECT);
+
+        CTShapeProperties spPr = new CTShapeProperties();
+        spPr.setXfrm(xfrm);
+        spPr.setPrstGeom(prstGeom);
+
+        CTPictureNonVisual nvPicPr = new CTPictureNonVisual();
+        CTNonVisualDrawingProps cnvPr = new CTNonVisualDrawingProps();
+        cnvPr.setId(picId);
+        cnvPr.setName(name);
+        nvPicPr.setCNvPr(cnvPr);
+        nvPicPr.setCNvPicPr(new CTNonVisualPictureProperties());
+
+        Pic pic = new Pic();
+        pic.setNvPicPr(nvPicPr);
+        pic.setBlipFill(blipFill);
+        pic.setSpPr(spPr);
+
+        GraphicData graphicData = new GraphicData();
+        graphicData.setUri(
+                "http://schemas.openxmlformats.org/drawingml/2006/picture");
+        graphicData.getAny().add(pic);
+
+        Graphic graphic = new Graphic();
+        graphic.setGraphicData(graphicData);
+        return graphic;
     }
 }
