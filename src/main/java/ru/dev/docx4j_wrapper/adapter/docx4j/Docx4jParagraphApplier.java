@@ -4,8 +4,6 @@ import java.math.BigInteger;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.BooleanDefaultTrue;
-import org.docx4j.wml.Color;
-import org.docx4j.wml.HpsMeasure;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.ObjectFactory;
@@ -13,23 +11,20 @@ import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.PPrBase;
 import org.docx4j.wml.R;
-import org.docx4j.wml.RFonts;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.Text;
-import org.docx4j.wml.U;
-import org.docx4j.wml.UnderlineEnumeration;
 
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TextRun;
 import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
-import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
 public final class Docx4jParagraphApplier {
 
     private final ObjectFactory factory;
     private final Docx4jNumberingApplier numberingApplier;
+    private final Docx4jStyleApplier styleApplier;
 
     public Docx4jParagraphApplier() {
         this(null);
@@ -38,6 +33,7 @@ public final class Docx4jParagraphApplier {
     public Docx4jParagraphApplier(Docx4jNumberingApplier numberingApplier) {
         this.factory = Context.getWmlObjectFactory();
         this.numberingApplier = numberingApplier;
+        this.styleApplier = new Docx4jStyleApplier();
     }
 
     public P apply(ParagraphContent content) {
@@ -128,7 +124,9 @@ public final class Docx4jParagraphApplier {
         R run = factory.createR();
 
         if (textRun.getStyle() != null) {
-            run.setRPr(applyTextStyle(textRun.getStyle()));
+            RPr rPr = factory.createRPr();
+            styleApplier.applyTextStyle(textRun.getStyle(), rPr);
+            run.setRPr(rPr);
         }
 
         Text text = factory.createText();
@@ -138,62 +136,6 @@ public final class Docx4jParagraphApplier {
         run.getContent().add(text);
 
         return run;
-    }
-
-    private RPr applyTextStyle(TextStyle style) {
-        RPr rPr = factory.createRPr();
-
-        if (style.getFontSize() != null) {
-            BigInteger halfPoints = BigInteger.valueOf(
-                Math.round(style.getFontSize() * 2));
-
-            HpsMeasure size = factory.createHpsMeasure();
-            size.setVal(halfPoints);
-
-            rPr.setSz(size);
-            rPr.setSzCs(size);
-        }
-
-        if (style.getFontName() != null) {
-            RFonts fonts = factory.createRFonts();
-
-            fonts.setAscii(style.getFontName());
-            fonts.setHAnsi(style.getFontName());
-            fonts.setCs(style.getFontName());
-
-            rPr.setRFonts(fonts);
-        }
-
-        if (style.getBold() != null) {
-            BooleanDefaultTrue bold = factory.createBooleanDefaultTrue();
-            bold.setVal(style.getBold());
-            rPr.setB(bold);
-        }
-
-        if (style.getItalic() != null) {
-            BooleanDefaultTrue italic = factory.createBooleanDefaultTrue();
-            italic.setVal(style.getItalic());
-            rPr.setI(italic);
-        }
-
-        if (style.getUnderline() != null) {
-            U underline = factory.createU();
-
-            underline.setVal(
-                style.getUnderline()
-                    ? UnderlineEnumeration.SINGLE
-                    : UnderlineEnumeration.NONE);
-
-            rPr.setU(underline);
-        }
-
-        if (style.getColor() != null) {
-            Color color = factory.createColor();
-            color.setVal(style.getColor());
-            rPr.setColor(color);
-        }
-
-        return rPr;
     }
 
     private JcEnumeration mapAlignment(ParagraphAlignment alignment) {
