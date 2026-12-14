@@ -44,7 +44,7 @@ public final class DocumentBuilder {
 
     public ContentBuilder content() {
         if (contentBuilder == null) {
-            contentBuilder = new ContentBuilder(context);
+            contentBuilder = new ContentBuilder(context, stylesById.keySet());
         }
         return contentBuilder;
     }
@@ -155,6 +155,23 @@ public final class DocumentBuilder {
         for (ParagraphStyle style : styles) {
             validateBasedOnChain(style);
         }
+    }
+
+    /**
+     * Применяет документ к контексту: проверяет реестр стилей,
+     * регистрирует стили в {@code styles.xml}.
+     *
+     * <p>Содержимое применяется ранее, через {@link #content()},
+     * поэтому порядок этапов такой: валидация → регистрация стилей.
+     * Ссылки абзацев на стили ({@code w:pStyle}) проставляются
+     * при применении содержимого по живому виду реестра.</p>
+     *
+     * @throws IllegalStateException если реестр стилей некорректен
+     */
+    public void apply() {
+        validateStyles();
+        new ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jStyleRegistryApplier()
+                .applyStyles(styles, context);
     }
 
     private void validateBasedOnChain(ParagraphStyle style) {

@@ -25,15 +25,29 @@ public final class Docx4jParagraphApplier {
     private final ObjectFactory factory;
     private final Docx4jNumberingApplier numberingApplier;
     private final Docx4jStyleApplier styleApplier;
+    private final java.util.Set<String> registeredStyleIds;
 
     public Docx4jParagraphApplier() {
-        this(null);
+        this(null, null);
     }
 
     public Docx4jParagraphApplier(Docx4jNumberingApplier numberingApplier) {
+        this(numberingApplier, null);
+    }
+
+    /**
+     * @param numberingApplier applier нумерации; может быть {@code null}
+     * @param registeredStyleIds множество styleId стилей, зарегистрированных
+     *        в документном реестре; {@code null} — проверка отключена
+     *        (старое поведение)
+     */
+    public Docx4jParagraphApplier(
+            Docx4jNumberingApplier numberingApplier,
+            java.util.Set<String> registeredStyleIds) {
         this.factory = Context.getWmlObjectFactory();
         this.numberingApplier = numberingApplier;
         this.styleApplier = new Docx4jStyleApplier();
+        this.registeredStyleIds = registeredStyleIds;
     }
 
     public P apply(ParagraphContent content) {
@@ -57,6 +71,8 @@ public final class Docx4jParagraphApplier {
         }
 
         PPr pPr = factory.createPPr();
+
+        applyStyleReference(pPr, settings.getStyleId());
 
         if (settings.getAlignment() != null) {
             Jc jc = factory.createJc();
@@ -90,6 +106,21 @@ public final class Docx4jParagraphApplier {
         applyNumbering(pPr, settings);
 
         paragraph.setPPr(pPr);
+    }
+
+    private void applyStyleReference(PPr pPr, String styleId) {
+        if (styleId == null) {
+            return;
+        }
+
+        if (registeredStyleIds == null || !registeredStyleIds.contains(styleId)) {
+            throw new IllegalStateException(
+                    "Paragraph references unregistered style id '" + styleId + "'");
+        }
+
+        PPrBase.PStyle pStyle = factory.createPPrBasePStyle();
+        pStyle.setVal(styleId);
+        pPr.setPStyle(pStyle);
     }
 
     private boolean hasIndentation(ParagraphSettings settings) {

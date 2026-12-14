@@ -14,7 +14,11 @@ public final class ContentBuilder {
     private final Docx4jContentApplier contentApplier;
 
     public ContentBuilder(DocumentContext context) {
-        this(context, new Docx4jContentApplier(context));
+        this(context, (java.util.Set<String>) null);
+    }
+
+    public ContentBuilder(DocumentContext context, java.util.Set<String> registeredStyleIds) {
+        this(context, new Docx4jContentApplier(context, registeredStyleIds));
     }
 
     public ContentBuilder(

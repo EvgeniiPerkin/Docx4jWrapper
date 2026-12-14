@@ -30,10 +30,17 @@ public final class Docx4jContentApplier {
     }
 
     public Docx4jContentApplier(DocumentContext context) {
+        this(context, null);
+    }
+
+    public Docx4jContentApplier(
+            DocumentContext context,
+            java.util.Set<String> registeredStyleIds) {
         Objects.requireNonNull(context, "DocumentContext must not be null");
         Docx4jNumberingApplier numberingApplier =
                 new Docx4jNumberingApplier(context);
-        this.paragraphApplier = new Docx4jParagraphApplier(numberingApplier);
+        this.paragraphApplier = new Docx4jParagraphApplier(
+                numberingApplier, registeredStyleIds);
         this.tableApplier = new Docx4jTableApplier();
         this.imageApplier = new Docx4jImageApplier(context);
     }
