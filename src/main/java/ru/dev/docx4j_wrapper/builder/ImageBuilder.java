@@ -36,7 +36,11 @@ import jakarta.xml.bind.JAXBElement;
  *           .build();
  *   mainDocumentPart.getContent().add(paragraph);
  * </pre>
+ * @deprecated Старое API вне {@code ContentBlock}-паттерна: работает с
+ * {@code docx4j} напрямую и возвращает {@code w:p}. Используйте
+ * {@link ImageContentBuilder} + {@code Docx4jImageApplier}.
  */
+@Deprecated
 public final class ImageBuilder {
 
     private final WordprocessingMLPackage wordMLPackage;
@@ -59,6 +63,7 @@ public final class ImageBuilder {
     // применится к уже созданному anchor.
     private Anchor lastAnchor;
 
+    @Deprecated
     public ImageBuilder(WordprocessingMLPackage wordMLPackage) {
         this.wordMLPackage = Objects.requireNonNull(wordMLPackage, "wordMLPackage");
 
