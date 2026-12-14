@@ -122,6 +122,38 @@ public class ParagraphSettingsTest {
     }
 
     // =====================================================================
+    // 5. styleId
+    // =====================================================================
+
+    @Test
+    @DisplayName("Новый конструктор сохраняет styleId")
+    void newConstructor_preservesStyleId() {
+        ParagraphSettings settings = new ParagraphSettings(
+                null, null, null, null, null, null, null, null, "Heading1");
+
+        assertEquals("Heading1", settings.getStyleId());
+    }
+
+    @Test
+    @DisplayName("Старый конструктор — styleId = null")
+    void oldConstructor_styleIdNull() {
+        ParagraphSettings settings = new ParagraphSettings(
+                ParagraphAlignment.LEFT, null, null, null, null, null, null);
+
+        assertNull(settings.getStyleId());
+    }
+
+    @Test
+    @DisplayName("Конструктор с numbering — styleId = null")
+    void numberingConstructor_styleIdNull() {
+        ParagraphSettings settings = new ParagraphSettings(
+                null, null, null, null, null, null, null,
+                createNumberingReference());
+
+        assertNull(settings.getStyleId());
+    }
+
+    // =====================================================================
     // Helpers
     // =====================================================================
 

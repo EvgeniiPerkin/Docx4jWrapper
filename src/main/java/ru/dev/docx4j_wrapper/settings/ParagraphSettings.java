@@ -14,6 +14,7 @@ public class ParagraphSettings {
     private final BigInteger spacingAfter;
     private final Boolean keepNext;
     private final NumberingReference numbering;
+    private final String styleId;
 
     public ParagraphSettings(
             ParagraphAlignment alignment,
@@ -24,7 +25,7 @@ public class ParagraphSettings {
             BigInteger spacingAfter,
             Boolean keepNext) {
         this(alignment, leftIndent, rightIndent, firstLineIndent,
-                spacingBefore, spacingAfter, keepNext, null);
+                spacingBefore, spacingAfter, keepNext, null, null);
     }
 
     public ParagraphSettings(
@@ -36,6 +37,20 @@ public class ParagraphSettings {
             BigInteger spacingAfter,
             Boolean keepNext,
             NumberingReference numbering) {
+        this(alignment, leftIndent, rightIndent, firstLineIndent,
+                spacingBefore, spacingAfter, keepNext, numbering, null);
+    }
+
+    public ParagraphSettings(
+            ParagraphAlignment alignment,
+            BigInteger leftIndent,
+            BigInteger rightIndent,
+            BigInteger firstLineIndent,
+            BigInteger spacingBefore,
+            BigInteger spacingAfter,
+            Boolean keepNext,
+            NumberingReference numbering,
+            String styleId) {
 
         this.alignment = alignment;
         this.leftIndent = leftIndent;
@@ -45,6 +60,7 @@ public class ParagraphSettings {
         this.spacingAfter = spacingAfter;
         this.keepNext = keepNext;
         this.numbering = numbering;
+        this.styleId = styleId;
     }
 
     public ParagraphAlignment getAlignment() {
@@ -77,5 +93,13 @@ public class ParagraphSettings {
 
     public NumberingReference getNumbering() {
         return numbering;
+    }
+
+    /**
+     * @return идентификатор именованного стиля абзаца;
+     *         {@code null} — стиль не задан
+     */
+    public String getStyleId() {
+        return styleId;
     }
 }

@@ -310,6 +310,50 @@ class ParagraphBuilderTest {
         }
 
         @Test
+        @DisplayName("style() сохраняет styleId")
+        void style_preservedInSettings() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .style("Heading1")
+                    .build();
+
+            assertEquals("Heading1", content.getSettings().getStyleId());
+        }
+
+        @Test
+        @DisplayName("style(null) → styleId = null")
+        void styleNull_styleIdNull() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .style(null)
+                    .build();
+
+            assertNull(content.getSettings().getStyleId());
+        }
+
+        @Test
+        @DisplayName("Неуказанный style → null")
+        void style_defaultNull() {
+            ParagraphContent content = new ParagraphBuilder().build();
+
+            assertNull(content.getSettings().getStyleId());
+        }
+
+        @Test
+        @DisplayName("Fluent-цепочка с style и другими методами")
+        void fluentChain_withStyle() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .style("Heading1")
+                    .alignment(ParagraphAlignment.CENTER)
+                    .keepNext(true)
+                    .text("Текст")
+                    .build();
+
+            assertEquals("Heading1", content.getSettings().getStyleId());
+            assertEquals(ParagraphAlignment.CENTER, content.getSettings().getAlignment());
+            assertEquals(Boolean.TRUE, content.getSettings().getKeepNext());
+            assertEquals(1, content.getRuns().size());
+        }
+
+        @Test
         @DisplayName("Изменение билдера после build() не меняет ранее созданный результат")
         void build_resultIsIndependentFromBuilder() {
             ParagraphBuilder builder = new ParagraphBuilder()

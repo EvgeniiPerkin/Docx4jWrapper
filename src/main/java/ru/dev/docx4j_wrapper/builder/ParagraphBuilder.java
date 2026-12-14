@@ -46,6 +46,7 @@ public final class ParagraphBuilder {
     private BigInteger spacingAfter;
     private Boolean keepNext;
     private NumberingReference numbering;
+    private String styleId;
 
     /**
      * Добавляет текст без индивидуального форматирования.
@@ -116,6 +117,18 @@ public final class ParagraphBuilder {
     }
 
     /**
+     * Устанавливает ссылку на именованный стиль абзаца.
+     *
+     * @param styleId идентификатор стиля в реестре документа;
+     *                {@code null} — стиль не задан
+     * @return этот билдер
+     */
+    public ParagraphBuilder style(String styleId) {
+        this.styleId = styleId;
+        return this;
+    }
+
+    /**
      * Создаёт независимую модель абзаца.
      */
     public ParagraphContent build() {
@@ -127,7 +140,8 @@ public final class ParagraphBuilder {
             spacingBefore,
             spacingAfter,
             keepNext,
-            numbering
+            numbering,
+            styleId
         );
 
         return new ParagraphContent(runs, settings);
