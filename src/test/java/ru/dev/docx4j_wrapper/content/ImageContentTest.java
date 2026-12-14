@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
+import ru.dev.docx4j_wrapper.settings.enums.WrapType;
 
 /**
  * Тесты модели ImageContent.
@@ -31,7 +32,7 @@ class ImageContentTest {
 
     private static ImageContent valid() {
         return new ImageContent(DATA, "logo.png", "Логотип", WIDTH, HEIGHT,
-                ImagePlacement.INLINE);
+                ImagePlacement.INLINE, null, null, null);
     }
 
     // =====================================================================
@@ -43,7 +44,7 @@ class ImageContentTest {
     void constructor_rejectsNullData() {
         assertThrows(NullPointerException.class,
                 () -> new ImageContent(null, "logo.png", null, WIDTH, HEIGHT,
-                        ImagePlacement.INLINE));
+                        ImagePlacement.INLINE, null, null, null));
     }
 
     @Test
@@ -51,7 +52,7 @@ class ImageContentTest {
     void constructor_rejectsEmptyData() {
         assertThrows(IllegalArgumentException.class,
                 () -> new ImageContent(new byte[0], "logo.png", null,
-                        WIDTH, HEIGHT, ImagePlacement.INLINE));
+                        WIDTH, HEIGHT, ImagePlacement.INLINE, null, null, null));
     }
 
     @Test
@@ -59,7 +60,7 @@ class ImageContentTest {
     void constructor_rejectsNullPlacement() {
         assertThrows(NullPointerException.class,
                 () -> new ImageContent(DATA, "logo.png", null, WIDTH, HEIGHT,
-                        null));
+                        null, null, null, null));
     }
 
     // =====================================================================
@@ -71,7 +72,7 @@ class ImageContentTest {
     void constructor_rejectsZeroWidth() {
         assertThrows(IllegalArgumentException.class,
                 () -> new ImageContent(DATA, null, null, 0L, HEIGHT,
-                        ImagePlacement.INLINE));
+                        ImagePlacement.INLINE, null, null, null));
     }
 
     @Test
@@ -79,7 +80,7 @@ class ImageContentTest {
     void constructor_rejectsNegativeWidth() {
         assertThrows(IllegalArgumentException.class,
                 () -> new ImageContent(DATA, null, null, -1L, HEIGHT,
-                        ImagePlacement.INLINE));
+                        ImagePlacement.INLINE, null, null, null));
     }
 
     @Test
@@ -87,7 +88,7 @@ class ImageContentTest {
     void constructor_rejectsZeroHeight() {
         assertThrows(IllegalArgumentException.class,
                 () -> new ImageContent(DATA, null, null, WIDTH, 0L,
-                        ImagePlacement.INLINE));
+                        ImagePlacement.INLINE, null, null, null));
     }
 
     @Test
@@ -95,7 +96,7 @@ class ImageContentTest {
     void constructor_rejectsNegativeHeight() {
         assertThrows(IllegalArgumentException.class,
                 () -> new ImageContent(DATA, null, null, WIDTH, -1L,
-                        ImagePlacement.INLINE));
+                        ImagePlacement.INLINE, null, null, null));
     }
 
     // =====================================================================
@@ -107,7 +108,7 @@ class ImageContentTest {
     void sourceArrayModification_doesNotAffectModel() {
         byte[] source = {1, 2, 3};
         ImageContent content = new ImageContent(source, null, null,
-                WIDTH, HEIGHT, ImagePlacement.INLINE);
+                WIDTH, HEIGHT, ImagePlacement.INLINE, null, null, null);
 
         source[0] = 99;
 
@@ -142,7 +143,7 @@ class ImageContentTest {
     @DisplayName("name и altText могут быть null")
     void nullableFields_acceptNull() {
         ImageContent content = new ImageContent(DATA, null, null,
-                WIDTH, HEIGHT, ImagePlacement.INLINE);
+                WIDTH, HEIGHT, ImagePlacement.INLINE, null, null, null);
 
         assertNull(content.getName());
         assertNull(content.getAltText());
@@ -164,5 +165,83 @@ class ImageContentTest {
         assertEquals(WIDTH, content.getWidthEmu());
         assertEquals(HEIGHT, content.getHeightEmu());
         assertEquals(ImagePlacement.INLINE, content.getPlacement());
+        assertNull(content.getHorizontalPositionEmu());
+        assertNull(content.getVerticalPositionEmu());
+        assertNull(content.getWrapType());
+    }
+
+    // =====================================================================
+    // FLOATING: корректная конфигурация
+    // =====================================================================
+
+    private static ImageContent floating(WrapType wrap) {
+        return new ImageContent(DATA, "bg.png", null, WIDTH, HEIGHT,
+                ImagePlacement.FLOATING, 914400L, 457200L, wrap);
+    }
+
+    @Test
+    @DisplayName("FLOATING хранит координаты и wrap для всех пяти типов")
+    void floating_acceptsAllWrapTypes() {
+        for (WrapType wrap : WrapType.values()) {
+            ImageContent content = floating(wrap);
+
+            assertEquals(ImagePlacement.FLOATING, content.getPlacement());
+            assertEquals(914400L, content.getHorizontalPositionEmu());
+            assertEquals(457200L, content.getVerticalPositionEmu());
+            assertEquals(wrap, content.getWrapType());
+        }
+    }
+
+    // =====================================================================
+    // FLOATING: некорректные комбинации
+    // =====================================================================
+
+    @Test
+    @DisplayName("FLOATING не принимает null вместо горизонтальной координаты")
+    void floating_rejectsNullHorizontal() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new ImageContent(DATA, null, null, WIDTH, HEIGHT,
+                        ImagePlacement.FLOATING, null, 457200L,
+                        WrapType.SQUARE));
+    }
+
+    @Test
+    @DisplayName("FLOATING не принимает null вместо вертикальной координаты")
+    void floating_rejectsNullVertical() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new ImageContent(DATA, null, null, WIDTH, HEIGHT,
+                        ImagePlacement.FLOATING, 914400L, null,
+                        WrapType.SQUARE));
+    }
+
+    @Test
+    @DisplayName("FLOATING не принимает null вместо wrap")
+    void floating_rejectsNullWrap() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new ImageContent(DATA, null, null, WIDTH, HEIGHT,
+                        ImagePlacement.FLOATING, 914400L, 457200L, null));
+    }
+
+    // =====================================================================
+    // INLINE: смешанные конфигурации отклоняются
+    // =====================================================================
+
+    @Test
+    @DisplayName("INLINE не принимает координаты")
+    void inline_rejectsCoordinates() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> new ImageContent(DATA, null, null, WIDTH, HEIGHT,
+                        ImagePlacement.INLINE, 914400L, null, null));
+        assertEquals(
+                "Position and wrap must not be set for INLINE placement",
+                ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("INLINE не принимает wrap")
+    void inline_rejectsWrap() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new ImageContent(DATA, null, null, WIDTH, HEIGHT,
+                        ImagePlacement.INLINE, null, null, WrapType.SQUARE));
     }
 }

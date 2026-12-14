@@ -52,7 +52,8 @@ class Docx4jImageApplierTest {
     private static ImageContent content(String name, String altText) {
         return new ImageContent(
                 PNG_1X1,
-                name, altText, 3810000L, 2857500L, ImagePlacement.INLINE);
+                name, altText, 3810000L, 2857500L, ImagePlacement.INLINE,
+                null, null, null);
     }
 
     private static Inline extractInline(P paragraph) {
