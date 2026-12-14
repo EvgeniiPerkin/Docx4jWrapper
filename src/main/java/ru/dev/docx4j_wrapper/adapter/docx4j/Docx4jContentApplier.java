@@ -3,6 +3,7 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ContentBlock;
+import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
@@ -17,6 +18,13 @@ public final class Docx4jContentApplier {
     private final Docx4jParagraphApplier paragraphApplier;
     private final Docx4jTableApplier tableApplier;
 
+    /**
+     * Applier изображений; создаётся один раз на DocumentContext
+     * (счётчик id уникален в пределах экземпляра).
+     * {@code null}, если applier создан без контекста.
+     */
+    private final Docx4jImageApplier imageApplier;
+
     public Docx4jContentApplier() {
         this(new Docx4jParagraphApplier(), new Docx4jTableApplier());
     }
@@ -27,6 +35,7 @@ public final class Docx4jContentApplier {
                 new Docx4jNumberingApplier(context);
         this.paragraphApplier = new Docx4jParagraphApplier(numberingApplier);
         this.tableApplier = new Docx4jTableApplier();
+        this.imageApplier = new Docx4jImageApplier(context);
     }
 
     public Docx4jContentApplier(
@@ -36,6 +45,7 @@ public final class Docx4jContentApplier {
             paragraphApplier, "ParagraphApplier must not be null");
         this.tableApplier = Objects.requireNonNull(
             tableApplier, "TableApplier must not be null");
+        this.imageApplier = null;
     }
 
     public Object apply(ContentBlock content) {
@@ -45,6 +55,15 @@ public final class Docx4jContentApplier {
         
         if (content instanceof ParagraphContent) {
             return paragraphApplier.apply((ParagraphContent) content);
+        }
+
+        if (content instanceof ImageContent) {
+            if (imageApplier == null) {
+                throw new IllegalStateException(
+                        "ImageContent requires Docx4jContentApplier "
+                        + "created with DocumentContext");
+            }
+            return imageApplier.apply((ImageContent) content);
         }
 
         throw new IllegalArgumentException(
