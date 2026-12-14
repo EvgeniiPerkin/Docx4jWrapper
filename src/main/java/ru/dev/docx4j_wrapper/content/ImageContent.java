@@ -3,6 +3,7 @@ package ru.dev.docx4j_wrapper.content;
 import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
+import ru.dev.docx4j_wrapper.settings.enums.WrapType;
 
 /**
  * Изображение в документе.
@@ -25,8 +26,15 @@ import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
  *       обязательна, должна быть положительной;</li>
  *   <li>{@code heightEmu} — высота в EMU (914400 EMU = 1 дюйм),
  *       обязательна, должна быть положительной;</li>
- *   <li>{@code placement} — способ размещения; пока поддерживается
- *       только {@link ImagePlacement#INLINE}.</li>
+ *   <li>{@code placement} — способ размещения
+ *       ({@link ImagePlacement#INLINE} или {@link ImagePlacement#FLOATING});
+ *       обязателен;</li>
+ *   <li>{@code horizontalPositionEmu} — горизонтальная координата в EMU
+ *       относительно страницы; {@code null} для INLINE, обязательна для FLOATING;</li>
+ *   <li>{@code verticalPositionEmu} — вертикальная координата в EMU
+ *       относительно страницы; {@code null} для INLINE, обязательна для FLOATING;</li>
+ *   <li>{@code wrapType} — тип обтекания; {@code null} для INLINE,
+ *       обязателен для FLOATING.</li>
  * </ul>
  */
 public final class ImageContent implements ContentBlock {
@@ -37,6 +45,9 @@ public final class ImageContent implements ContentBlock {
     private final long widthEmu;
     private final long heightEmu;
     private final ImagePlacement placement;
+    private final Long horizontalPositionEmu;
+    private final Long verticalPositionEmu;
+    private final WrapType wrapType;
 
     /**
      * Создаёт модель изображения.
@@ -50,7 +61,8 @@ public final class ImageContent implements ContentBlock {
      * @param heightEmu высота в EMU; должна быть положительной
      * @param placement способ размещения; обязателен
      * @throws NullPointerException     если {@code data} или {@code placement} — {@code null}
-     * @throws IllegalArgumentException если {@code data} пуст или размеры неотрицательны
+     * @throws IllegalArgumentException если {@code data} пуст, размеры неотрицательны,
+     *         или комбинация полей размещения неполная/смешанная
      */
     public ImageContent(
             byte[] data,
@@ -58,7 +70,10 @@ public final class ImageContent implements ContentBlock {
             String altText,
             long widthEmu,
             long heightEmu,
-            ImagePlacement placement) {
+            ImagePlacement placement,
+            Long horizontalPositionEmu,
+            Long verticalPositionEmu,
+            WrapType wrapType) {
 
         Objects.requireNonNull(data, "Data must not be null");
         Objects.requireNonNull(placement, "Placement must not be null");
@@ -77,6 +92,12 @@ public final class ImageContent implements ContentBlock {
                     "HeightEmu must be greater than zero");
         }
 
+        this.horizontalPositionEmu = horizontalPositionEmu;
+        this.verticalPositionEmu = verticalPositionEmu;
+        this.wrapType = wrapType;
+
+        validatePlacementCombination(placement);
+
         // Defensive copy: защита от модификации массива после создания модели.
         this.data = data.clone();
         this.name = name;
@@ -84,6 +105,28 @@ public final class ImageContent implements ContentBlock {
         this.widthEmu = widthEmu;
         this.heightEmu = heightEmu;
         this.placement = placement;
+    }
+
+    private void validatePlacementCombination(ImagePlacement placement) {
+        if (placement == ImagePlacement.INLINE) {
+            if (horizontalPositionEmu != null
+                    || verticalPositionEmu != null
+                    || wrapType != null) {
+                throw new IllegalArgumentException(
+                        "Position and wrap must not be set for INLINE placement");
+            }
+            return;
+        }
+
+        if (placement == ImagePlacement.FLOATING) {
+            if (horizontalPositionEmu == null
+                    || verticalPositionEmu == null
+                    || wrapType == null) {
+                throw new IllegalArgumentException(
+                        "Horizontal position, vertical position and wrap "
+                        + "must be set for FLOATING placement");
+            }
+        }
     }
 
     /**
@@ -141,5 +184,32 @@ public final class ImageContent implements ContentBlock {
      */
     public ImagePlacement getPlacement() {
         return placement;
+    }
+
+    /**
+     * Возвращает горизонтальную координату в EMU относительно страницы.
+     *
+     * @return координата; {@code null} для INLINE
+     */
+    public Long getHorizontalPositionEmu() {
+        return horizontalPositionEmu;
+    }
+
+    /**
+     * Возвращает вертикальную координату в EMU относительно страницы.
+     *
+     * @return координата; {@code null} для INLINE
+     */
+    public Long getVerticalPositionEmu() {
+        return verticalPositionEmu;
+    }
+
+    /**
+     * Возвращает тип обтекания текста.
+     *
+     * @return тип обтекания; {@code null} для INLINE
+     */
+    public WrapType getWrapType() {
+        return wrapType;
     }
 }

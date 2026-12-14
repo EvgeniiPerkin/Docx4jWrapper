@@ -275,8 +275,9 @@ public final class ImageContentBuilder {
                     "Image dimensions must be set: call width/height methods");
         }
 
+        // INLINE: координаты и wrap не задаются (валидация комбинаций в модели).
         return new ImageContent(data, name, altText, widthEmu, heightEmu,
-                ImagePlacement.INLINE);
+                ImagePlacement.INLINE, null, null, null);
     }
 
     /**
