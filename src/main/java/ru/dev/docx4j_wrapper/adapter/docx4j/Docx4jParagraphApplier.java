@@ -14,7 +14,9 @@ import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.Text;
 
+import ru.dev.docx4j_wrapper.content.InlineImage;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
 import ru.dev.docx4j_wrapper.content.TextRun;
 import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
@@ -27,12 +29,32 @@ public final class Docx4jParagraphApplier {
     private final Docx4jStyleApplier styleApplier;
     private final java.util.Set<String> registeredStyleIds;
 
+    /**
+     * Фабрика inline-изображений; {@code null}, если applier создан
+     * без контекста документа.
+     */
+    private final Docx4jInlineImageFactory imageFactory;
+
     public Docx4jParagraphApplier() {
         this(null, null);
     }
 
     public Docx4jParagraphApplier(Docx4jNumberingApplier numberingApplier) {
         this(numberingApplier, null);
+    }
+
+    /**
+     * Создаёт applier с фабрикой inline-изображений.
+     */
+    Docx4jParagraphApplier(
+            Docx4jNumberingApplier numberingApplier,
+            java.util.Set<String> registeredStyleIds,
+            Docx4jInlineImageFactory imageFactory) {
+        this.factory = Context.getWmlObjectFactory();
+        this.numberingApplier = numberingApplier;
+        this.styleApplier = new Docx4jStyleApplier();
+        this.registeredStyleIds = registeredStyleIds;
+        this.imageFactory = imageFactory;
     }
 
     /**
@@ -48,6 +70,7 @@ public final class Docx4jParagraphApplier {
         this.numberingApplier = numberingApplier;
         this.styleApplier = new Docx4jStyleApplier();
         this.registeredStyleIds = registeredStyleIds;
+        this.imageFactory = null;
     }
 
     public P apply(ParagraphContent content) {
@@ -55,8 +78,13 @@ public final class Docx4jParagraphApplier {
 
         applyParagraphSettings(paragraph, content.getSettings());
 
-        for (TextRun textRun : content.getRuns()) {
-            paragraph.getContent().add(applyTextRun(textRun));
+        // Единый источник истины — элементы в исходном порядке.
+        for (ParagraphContentElement element : content.getElements()) {
+            if (element instanceof TextRun textRun) {
+                paragraph.getContent().add(applyTextRun(textRun));
+            } else if (element instanceof InlineImage image) {
+                paragraph.getContent().add(applyInlineImage(image));
+            }
         }
 
         return paragraph;
@@ -149,6 +177,29 @@ public final class Docx4jParagraphApplier {
         numPr.setNumId(numIdElement);
 
         pPr.setNumPr(numPr);
+    }
+
+    /**
+     * Создаёт {@code w:r > w:drawing > wp:inline} для изображения
+     * внутри абзаца.
+     *
+     * @throws IllegalStateException если applier создан без контекста
+     *         документа (фабрика отсутствует)
+     */
+    private R applyInlineImage(InlineImage image) {
+        if (imageFactory == null) {
+            throw new IllegalStateException(
+                    "InlineImage requires Docx4jParagraphApplier "
+                    + "created with DocumentContext");
+        }
+
+        org.docx4j.wml.Drawing drawing = imageFactory.createInlineDrawing(
+                image.getData(), image.getName(), image.getAltText(),
+                image.getWidthEmu(), image.getHeightEmu());
+
+        R run = factory.createR();
+        run.getContent().add(factory.createRDrawing(drawing));
+        return run;
     }
 
     private R applyTextRun(TextRun textRun) {

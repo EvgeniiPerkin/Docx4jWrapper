@@ -275,6 +275,7 @@ class Docx4jImageApplierTest {
     @DisplayName("Конструктор не принимает null-контекст")
     void constructor_rejectsNullContext() {
         assertThrows(NullPointerException.class,
-                () -> new Docx4jImageApplier(null));
+                () -> new Docx4jImageApplier(
+                        (ru.dev.docx4j_wrapper.core.DocumentContext) null));
     }
 }

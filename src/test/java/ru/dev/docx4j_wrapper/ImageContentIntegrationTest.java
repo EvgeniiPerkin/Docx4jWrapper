@@ -25,6 +25,9 @@ import jakarta.xml.bind.JAXBElement;
 import ru.dev.docx4j_wrapper.builder.ContentBuilder;
 import ru.dev.docx4j_wrapper.builder.ImageContentBuilder;
 import ru.dev.docx4j_wrapper.content.ImageContent;
+import ru.dev.docx4j_wrapper.content.InlineImage;
+import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.content.TextRun;
 import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
 import ru.dev.docx4j_wrapper.settings.enums.WrapType;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
@@ -279,6 +282,62 @@ class ImageContentIntegrationTest {
             }
         }
         throw new AssertionError("No drawing paragraph found");
+    }
+
+    @Test
+    @DisplayName("Абзац text → inline-image → text переживает save/load: порядок и содержимое")
+    void inlineImageInParagraphSurviveSaveReload(@TempDir Path tempDir) throws Exception {
+        ParagraphContent paragraph = ParagraphContent.of(List.of(
+                new TextRun("До ", null),
+                new InlineImage(PNG_1X1, "mid.png", "Середина", 914400L, 914400L),
+                new TextRun(" После", null)
+        ), null);
+        contentBuilder.add(paragraph);
+
+        Path file = tempDir.resolve("para-inline.docx");
+        context.getWordPackage().save(file.toFile());
+
+        WordprocessingMLPackage reloaded = WordprocessingMLPackage.load(file.toFile());
+
+        // Media-часть изображения сохранена.
+        long mediaParts = reloaded.getParts().getParts().values().stream()
+                .filter(part -> part.getPartName().toString()
+                        .startsWith("/word/media/"))
+                .count();
+        assertEquals(1L, mediaParts);
+
+        // Порядок элементов абзаца сохранён: R(text), R(drawing), R(text).
+        org.docx4j.wml.P para = reloaded.getMainDocumentPart()
+                .getJaxbElement().getBody().getContent().stream()
+                .filter(element -> element instanceof org.docx4j.wml.P)
+                .map(element -> (org.docx4j.wml.P) element)
+                .findFirst()
+                .orElseThrow();
+
+        List<org.docx4j.wml.R> runs = para.getContent().stream()
+                .filter(element -> element instanceof org.docx4j.wml.R)
+                .map(element -> (org.docx4j.wml.R) element)
+                .toList();
+        assertEquals(3, runs.size());
+
+        assertEquals("До ", textOf(runs.get(0)));
+        assertEquals(" После", textOf(runs.get(2)));
+
+        // В середине — drawing с inline и корректными размерами.
+        List<Inline> inlines = extractInlines(reloaded);
+        assertEquals(1, inlines.size());
+        assertEquals(914400L, inlines.get(0).getExtent().getCx());
+        assertEquals("mid.png", inlines.get(0).getDocPr().getName());
+    }
+
+    private static String textOf(org.docx4j.wml.R run) {
+        return run.getContent().stream()
+                .map(element -> element instanceof JAXBElement<?> jaxb
+                        ? jaxb.getValue() : element)
+                .filter(org.docx4j.wml.Text.class::isInstance)
+                .map(value -> ((org.docx4j.wml.Text) value).getValue())
+                .findFirst()
+                .orElse("");
     }
 
     private List<Inline> extractInlines(WordprocessingMLPackage wordPackage) {

@@ -39,10 +39,14 @@ public final class Docx4jContentApplier {
         Objects.requireNonNull(context, "DocumentContext must not be null");
         Docx4jNumberingApplier numberingApplier =
                 new Docx4jNumberingApplier(context);
+        // Общая фабрика: счётчик id уникален для всего документа,
+        // включая изображения внутри абзацев.
+        Docx4jInlineImageFactory imageFactory =
+                new Docx4jInlineImageFactory(context);
         this.paragraphApplier = new Docx4jParagraphApplier(
-                numberingApplier, registeredStyleIds);
+                numberingApplier, registeredStyleIds, imageFactory);
         this.tableApplier = new Docx4jTableApplier();
-        this.imageApplier = new Docx4jImageApplier(context);
+        this.imageApplier = new Docx4jImageApplier(imageFactory);
     }
 
     public Docx4jContentApplier(

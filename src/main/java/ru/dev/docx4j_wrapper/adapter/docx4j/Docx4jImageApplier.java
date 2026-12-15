@@ -1,7 +1,5 @@
 package ru.dev.docx4j_wrapper.adapter.docx4j;
 
-import java.util.concurrent.atomic.AtomicInteger;
-
 import org.docx4j.dml.CTBlipFillProperties;
 import org.docx4j.dml.CTBlip;
 import org.docx4j.dml.CTNonVisualDrawingProps;
@@ -61,21 +59,14 @@ import ru.dev.docx4j_wrapper.settings.enums.WrapType;
  * ({@code wp:anchor} с позиционированием относительно страницы).</p>
  *
  * <p><b>Идентификаторы.</b> {@code wp:docPr@id} и {@code pic:cNvPr@id}
- * генерируются счётчиком на уровне экземпляра applier'а (не глобальный
- * static): при одном applier'е на документ идентификаторы уникальны и
- * не конфликтуют между изображениями. Глобальное состояние JVM
- * используется только для начального смещения (см. {@link #nextId()}).</p>
+ * генерируются счётчиком внутри {@link Docx4jInlineImageFactory};
+ * при одном экземпляре фабрики на документ идентификаторы уникальны и
+ * не конфликтуют между изображениями.</p>
  */
 public final class Docx4jImageApplier {
 
-    private final DocumentContext context;
     private final ObjectFactory factory = new ObjectFactory();
-
-    /**
-     * Счётчик идентификаторов на экземпляр applier'а.
-     * Не static: каждый документ получает собственный applier.
-     */
-    private final AtomicInteger idCounter = new AtomicInteger(1);
+    private final Docx4jInlineImageFactory imageFactory;
 
     /**
      * Создаёт applier.
@@ -87,7 +78,18 @@ public final class Docx4jImageApplier {
         if (context == null) {
             throw new NullPointerException("Context must not be null");
         }
-        this.context = context;
+        this.imageFactory = new Docx4jInlineImageFactory(context);
+    }
+
+    /**
+     * Создаёт applier с внешней фабрикой inline-изображений
+     * (общий счётчик id для applier'ов документа).
+     */
+    Docx4jImageApplier(Docx4jInlineImageFactory imageFactory) {
+        if (imageFactory == null) {
+            throw new NullPointerException("Image factory must not be null");
+        }
+        this.imageFactory = imageFactory;
     }
 
     /**
@@ -109,12 +111,7 @@ public final class Docx4jImageApplier {
         }
 
         try {
-            // 1. ImagePart + relationship (docx4j определяет формат сам).
-            BinaryPartAbstractImage imagePart =
-                    BinaryPartAbstractImage.createImagePart(
-                            context.getWordPackage(), content.getData());
-
-            // 2. Метаданные и идентификаторы.
+            // Метаданные и идентификаторы.
             String name = content.getName() != null
                     ? content.getName()
                     : "image";
@@ -122,14 +119,18 @@ public final class Docx4jImageApplier {
                     ? content.getAltText()
                     : name;
 
-            int docPrId = idCounter.getAndIncrement();
+            int docPrId = imageFactory.nextId();
 
             if (content.getPlacement() == ImagePlacement.FLOATING) {
+                // ImagePart + relationship (docx4j определяет формат сам).
+                BinaryPartAbstractImage imagePart =
+                        imageFactory.createImagePart(content.getData());
                 return buildFloatingParagraph(content, imagePart,
                         name, altText, docPrId);
             }
 
-            return buildInlineParagraph(content, imagePart,
+            // INLINE: image part создаётся внутри фабрики.
+            return buildInlineParagraph(content,
                     name, altText, docPrId);
         } catch (RuntimeException e) {
             throw e;
@@ -139,19 +140,15 @@ public final class Docx4jImageApplier {
         }
     }
 
-    /** INLINE: wp:inline штатным API, без изменений. */
+    /** INLINE: wp:inline через общую фабрику. */
     private P buildInlineParagraph(ImageContent content,
-            BinaryPartAbstractImage imagePart,
-            String name, String altText, int docPrId) throws Exception {
-        Inline inline = imagePart.createImageInline(
-                name,      // wp:docPr/@name
-                altText,   // wp:docPr/@descr
-                docPrId,   // wp:docPr/@id
-                docPrId,   // pic:cNvPr/@id
+            String name, String altText, int docPrId) {
+        Inline inline = imageFactory.createInline(
+                content.getData(),
+                name, altText,
                 content.getWidthEmu(),
                 content.getHeightEmu(),
-                false      // embed, не link
-        );
+                docPrId);
 
         Drawing drawing = factory.createDrawing();
         drawing.getAnchorOrInline().add(inline);
