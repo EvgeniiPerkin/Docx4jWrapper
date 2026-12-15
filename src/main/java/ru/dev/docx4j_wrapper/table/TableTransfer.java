@@ -6,11 +6,12 @@ import java.util.Objects;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.Tbl;
 
-import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableBuilder;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableDataExtractor;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableDataMapper;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableInserter;
+import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableApplier;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.content.TableContent;
 import ru.dev.docx4j_wrapper.settings.TableSettings;
 
 /**
@@ -82,11 +83,10 @@ public final class TableTransfer {
         Objects.requireNonNull(data, "Data must not be null");
         Objects.requireNonNull(settings, "Settings must not be null");
         
-        // Преобразуем TableData в TableContent и применяем настройки
-        var content = Docx4jTableDataMapper.map(data);
-        // TODO: применить settings и построить Tbl
-        // Временно: строим нейтральную таблицу без оформления
-        this.pendingTable = Docx4jTableBuilder.build(data);
+        // TableData → TableContent, затем настройка и построение Tbl
+        TableContent mapped = Docx4jTableDataMapper.map(data);
+        TableContent configured = new TableContent(mapped.getRows(), settings);
+        this.pendingTable = new Docx4jTableApplier().apply(configured);
         return this;
     }
 

@@ -16,6 +16,7 @@ import ru.dev.docx4j_wrapper.builder.TableBuilder;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.TableSettings;
+import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 @DisplayName("TableTransfer (контракт)")
 class TableTransferTest {
@@ -91,6 +92,55 @@ class TableTransferTest {
     void shouldRejectNullInsertResult() {
         assertThrows(NullPointerException.class,
                 () -> transfer.insertAfter(null));
+    }
+
+    @Test
+    @DisplayName("buildTable: width применяется к WML")
+    void shouldApplyWidth() {
+        TableData data = new TableData(List.of(
+                new TableRow(0, List.of(new TableCell(0, 0, "a", 1)))));
+        TableSettings settings = new TableSettings(100.0, null, null);
+
+        transfer.buildTable(data, settings).append();
+
+        List<Object> content = pkg.getMainDocumentPart()
+                .getJaxbElement().getBody().getContent();
+        Tbl table = (Tbl) content.get(content.size() - 1);
+        assertNotNull(table.getTblPr());
+        assertNotNull(table.getTblPr().getTblW());
+        assertEquals(java.math.BigInteger.valueOf(5000),
+                table.getTblPr().getTblW().getW());
+    }
+
+    @Test
+    @DisplayName("buildTable: alignment применяется к WML")
+    void shouldApplyAlignment() {
+        TableData data = new TableData(List.of(
+                new TableRow(0, List.of(new TableCell(0, 0, "a", 1)))));
+        TableSettings settings = new TableSettings(null,
+                TableAlignment.CENTER, null);
+
+        transfer.buildTable(data, settings).append();
+
+        List<Object> content = pkg.getMainDocumentPart()
+                .getJaxbElement().getBody().getContent();
+        Tbl table = (Tbl) content.get(content.size() - 1);
+        assertNotNull(table.getTblPr().getJc());
+    }
+
+    @Test
+    @DisplayName("buildTable: borders=true создаёт tblBorders")
+    void shouldApplyBorders() {
+        TableData data = new TableData(List.of(
+                new TableRow(0, List.of(new TableCell(0, 0, "a", 1)))));
+        TableSettings settings = new TableSettings(null, null, true);
+
+        transfer.buildTable(data, settings).append();
+
+        List<Object> content = pkg.getMainDocumentPart()
+                .getJaxbElement().getBody().getContent();
+        Tbl table = (Tbl) content.get(content.size() - 1);
+        assertNotNull(table.getTblPr().getTblBorders());
     }
 
     @Test
