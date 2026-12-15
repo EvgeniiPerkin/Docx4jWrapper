@@ -173,8 +173,9 @@ class TableTransferTest {
                         new TableRow(0, List.of(new TableCell(0, 0, "new", 1))))),
                 new TableSettings(null, null, true));
 
-        // Вложенная таблица имеет documentIndex = 1
-        TableSearchResult nestedResult = new TableSearchResult("nested", 1, List.of());
+        // Вложенная таблица имеет documentIndex = 1; снимок — одна пустая ячейка
+        TableSearchResult nestedResult =
+                new TableSearchResult("nested", 1, List.of(List.of("")));
         transfer.insertAfter(nestedResult);
 
         List<Tbl> tables = ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableFinder.collectTables(pkg);
