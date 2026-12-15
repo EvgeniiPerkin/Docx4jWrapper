@@ -1,9 +1,12 @@
 package ru.dev.docx4j_wrapper.table;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+
+import org.docx4j.wml.Tbl;
 
 /**
  * Неизменяемый результат поиска таблицы: заголовок запроса, позиция
@@ -23,8 +26,11 @@ import java.util.Objects;
  *   <li>{@code rows} — список строк; допустим пустой; {@code null}-строки
  *       и {@code null}-ячейки запрещены ({@link NullPointerException});
  *       ячейки могут быть пустыми строками;</li>
- *   <li>класс не зависит от docx4j.</li>
  * </ul>
+ *
+ * <p>Результаты, созданные сервисом поиска, несут внутренний токен —
+ * слабую ссылку на экземпляр {@link Tbl} для проверки принадлежности
+ * документу; токен недоступен через публичный API.</p>
  *
  * <p>Все списки копируются при создании (defensive copy на всех уровнях);
  * геттеры возвращают неизменяемое представление.</p>
@@ -34,6 +40,14 @@ public final class TableSearchResult {
     private final String requestedHeader;
     private final int documentIndex;
     private final List<List<String>> rows;
+
+    /**
+     * Внутренний токен: слабая ссылка на конкретный экземпляр {@link Tbl},
+     * найденный сервисом поиска. Публичному API недоступен.
+     * {@code null} для результатов, созданных вручную вне поиска.
+     */
+    private WeakReference<Tbl> tableToken;
+    private boolean hasToken;
 
     /**
      * Создаёт результат поиска таблицы.
@@ -79,6 +93,50 @@ public final class TableSearchResult {
         this.requestedHeader = requestedHeader;
         this.documentIndex = documentIndex;
         this.rows = Collections.unmodifiableList(copy);
+        this.tableToken = null;
+        this.hasToken = false;
+    }
+
+    /**
+     * Приватный конструктор с токеном таблицы; используется только
+     * пакетной фабрикой {@link #searchResult} для {@link TableSearchService}.
+     */
+    private TableSearchResult(String requestedHeader, int documentIndex,
+                              List<List<String>> rows, Tbl table,
+                              boolean hasToken) {
+        this(requestedHeader, documentIndex, rows);
+        this.tableToken = new WeakReference<>(Objects.requireNonNull(
+                table, "Table must not be null"));
+        this.hasToken = hasToken;
+    }
+
+    /**
+     * Пакетная фабрика результата с токеном таблицы; используется
+     * только {@link TableSearchService}.
+     */
+    static TableSearchResult searchResult(String requestedHeader,
+                                          int documentIndex,
+                                          List<List<String>> rows,
+                                          Tbl table) {
+        return new TableSearchResult(requestedHeader, documentIndex,
+                rows, table, true);
+    }
+
+    /**
+     * Был ли результат создан поиском с токеном таблицы (пакетный
+     * метод). {@code true}, даже если слабая ссылка уже очищена.
+     */
+    boolean hasToken() {
+        return hasToken;
+    }
+
+    /**
+     * Возвращает таблицу из внутреннего токена или {@code null}, если
+     * токен отсутствует либо ссылка очищена сборщиком мусора.
+     * Пакетный метод; используется {@link TableTransfer}.
+     */
+    Tbl tokenTable() {
+        return tableToken == null ? null : tableToken.get();
     }
 
     /**

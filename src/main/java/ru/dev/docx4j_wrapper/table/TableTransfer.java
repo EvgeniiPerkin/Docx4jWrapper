@@ -1,6 +1,8 @@
 package ru.dev.docx4j_wrapper.table;
 
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
@@ -123,18 +125,47 @@ public final class TableTransfer {
     /**
      * Возвращает таблицу, которой принадлежит результат поиска.
      *
-     * <p>{@code documentIndex} сам по себе не является доказательством
-     * принадлежности: два документа могут иметь таблицы с одинаковыми
-     * индексами. Поэтому содержимое таблицы дополнительно сверяется
-     * с текстовым снимком результата поиска.</p>
+     * <p>Приоритет — внутренний токен результата (слабая ссылка на
+     * конкретный экземпляр {@code Tbl}): таблица проверяется по
+     * идентичности через {@link java.util.IdentityHashMap} таблиц
+     * текущего документа. Если токен очищен сборщиком мусора,
+     * результат считается недействительным, даже если текстовый
+     * снимок совпадает. Для результатов без токена (созданных вручную
+     * вне поиска) действует запасная проверка по текстовому снимку.</p>
      *
-     * @param result результат поиска; обязательна
+     * @param result результат поиска; обязателен
      * @return таблица документа
-     * @throws IllegalArgumentException если индекс вне границ документа
-     *         или содержимое таблицы не совпадает со снимком результата
+     * @throws IllegalArgumentException если результат не принадлежит
+     *         этому документу (токен отсутствует/очищен, таблица не
+     *         найдена по идентичности или снимок не совпадает)
      */
     private Tbl requireOwnedTable(TableSearchResult result) {
         List<Tbl> tables = findAllTables();
+        if (result.hasToken()) {
+            Tbl tokenTable = result.tokenTable();
+            if (tokenTable == null) {
+                // Слабая ссылка очищена — результат недействителен,
+                // даже если текстовый снимок совпадает
+                throw new IllegalArgumentException(
+                        "Search result table reference was released");
+            }
+            // Проверка по идентичности экземпляра, а не по содержимому
+            Map<Tbl, Boolean> present = new IdentityHashMap<>();
+            for (Tbl table : tables) {
+                present.put(table, Boolean.TRUE);
+            }
+            if (!present.containsKey(tokenTable)) {
+                throw new IllegalArgumentException(
+                        "Search result does not belong to this document");
+            }
+            if (!matchesSnapshot(tokenTable, result.getRows())) {
+                throw new IllegalArgumentException(
+                        "Search result snapshot does not match the table");
+            }
+            return tokenTable;
+        }
+        // Результат без токена (создан вручную вне поиска):
+        // запасная проверка по индексу и снимку
         int index = result.getDocumentIndex();
         if (index < 0 || index >= tables.size()) {
             throw new IllegalArgumentException(

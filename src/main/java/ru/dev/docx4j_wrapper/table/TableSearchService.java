@@ -73,9 +73,9 @@ public final class TableSearchService {
             }
             Tbl table = found.get(0);
             Integer index = indexes.get(table);
-            results.add(new TableSearchResult(heading,
+            results.add(TableSearchResult.searchResult(heading,
                     index == null ? -1 : index,
-                    snapshot(table)));
+                    snapshot(table), table));
         }
         return List.copyOf(results);
     }
