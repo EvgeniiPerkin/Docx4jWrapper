@@ -29,8 +29,8 @@ class TableTransferSnapshotCollisionTest {
     private final ObjectFactory factory = new ObjectFactory();
 
     @Test
-    @DisplayName("Два документа: одинаковый текст и index → чужая таблица принимается")
-    void sameTextAcrossDocumentsIsAccepted() throws Exception {
+    @DisplayName("Два документа: одинаковый текст и index → чужая таблица отклоняется")
+    void sameTextAcrossDocumentsIsRejected() throws Exception {
         // Документ A: заголовок "Отчёт", ячейка "данные"
         WordprocessingMLPackage pkgA = WordprocessingMLPackage.createPackage();
         addTableTo(pkgA, "Отчёт", "данные");
@@ -43,14 +43,13 @@ class TableTransferSnapshotCollisionTest {
         addTableTo(pkgB, "Отчёт", "данные");
         TableTransfer transferB = new TableTransfer(DocumentFactory.from(pkgB));
 
-        // ТЕКУЩЕЕ ПОВЕДЕНИЕ: снимок совпадает по тексту → чужой результат принимается
-        TableData data = transferB.extract(resultA);
-        assertNotNull(data);
-        assertEquals("Отчёт", data.getRows().get(0).getCells().get(0).getText());
+        // Проверка по identity: токен A не найден в документе B
+        assertThrows(IllegalArgumentException.class,
+                () -> transferB.extract(resultA));
     }
 
     @Test
-    @DisplayName("Один документ, две одинаковые таблицы: результат первой принимается для второй")
+    @DisplayName("Один документ, две одинаковые таблицы: результат первой принимает свою")
     void identicalTablesInOneDocumentAreInterchangeable() throws Exception {
         WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
         addTableTo(pkg, "Отчёт", "данные");
@@ -63,17 +62,15 @@ class TableTransferSnapshotCollisionTest {
         // find возвращает первую таблицу (index 0)
         assertEquals(0, found.get(0).getDocumentIndex());
 
-        // Таблица на index 1 идентична по тексту → принимается как "своя"
-        TableSearchResult second =
-                new TableSearchResult("Отчёт", 1, found.get(0).getRows());
-        TableData data = transfer.extract(second);
+        // Токен первой таблицы указывает на таблицу с index 0 —
+        // extract возвращает именно её (identity), а не любую похожую
+        TableData data = transfer.extract(found.get(0));
         assertNotNull(data);
-
-        // ТЕКУЩЕЕ ПОВЕДЕНИЕ: различить две одинаковые таблицы невозможно
+        assertEquals(2, data.getRows().size());
     }
 
     @Test
-    @DisplayName("Результат первой таблицы используется для вставки после второй (одинаковый текст)")
+    @DisplayName("Вставка после первой из двух одинаковых таблиц: identity-ориентир")
     void resultOfFirstUsedForSecondInsertion() throws Exception {
         WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
         addTableTo(pkg, "A", "x");
@@ -82,7 +79,6 @@ class TableTransferSnapshotCollisionTest {
         TableTransfer transfer = new TableTransfer(DocumentFactory.from(pkg));
         List<TableSearchResult> found =
                 transfer.find(new TableSearchCriteria(List.of("A")));
-        // Ориентир — первая таблица (index 0), но снимок совпадает и со второй
         TableSearchResult reference = found.get(0);
 
         transfer.buildTable(new TableData(List.of(
@@ -90,11 +86,36 @@ class TableTransferSnapshotCollisionTest {
                 new TableSettings(null, null, true));
         transfer.insertAfter(reference);
 
-        // Вставка произошла после index 0 — корректно для первого результата,
-        // но проверка владения не смогла бы отличить его от второго
+        // Вставка после index 0 (первая таблица), не после второй
         List<Tbl> tables = ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableFinder
                 .collectTables(pkg);
         assertEquals(3, tables.size());
+        assertEquals("new", firstCellText(tables.get(1)));
+    }
+
+    private String firstCellText(Tbl table) {
+        for (Object row : table.getContent()) {
+            if (row instanceof Tr tr) {
+                for (Object cell : tr.getContent()) {
+                    if (cell instanceof Tc tc) {
+                        for (Object p : tc.getContent()) {
+                            if (p instanceof P para) {
+                                for (Object r : para.getContent()) {
+                                    if (r instanceof R run) {
+                                        for (Object t : run.getContent()) {
+                                            if (t instanceof Text text) {
+                                                return text.getValue();
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return "";
     }
 
     private void addTableTo(WordprocessingMLPackage target,
