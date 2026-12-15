@@ -1,15 +1,21 @@
 package ru.dev.docx4j_wrapper.builder;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import ru.dev.docx4j_wrapper.content.ImageContent;
+import ru.dev.docx4j_wrapper.content.InlineImage;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
 import ru.dev.docx4j_wrapper.content.TextRun;
 import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
+import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
 /*
@@ -35,8 +41,8 @@ import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
         .build();
 */
 public final class ParagraphBuilder {
-    
-    private final List<TextRun> runs = new ArrayList<>();
+
+    private final List<ParagraphContentElement> elements = new ArrayList<>();
 
     private ParagraphAlignment alignment;
     private BigInteger leftIndent;
@@ -59,11 +65,95 @@ public final class ParagraphBuilder {
      * Добавляет текст с индивидуальным форматированием.
      */
     public ParagraphBuilder text(String text, TextStyle style) {
-        runs.add(new TextRun(
+        elements.add(new TextRun(
                 Objects.requireNonNull(text, "Text must not be null"),
                 style));
 
         return this;
+    }
+
+    /**
+     * Добавляет текстовый фрагмент в общую последовательность элементов.
+     *
+     * <p>Алиас {@link #text(String)} для явного добавления в упорядоченный
+     * список элементов абзаца.</p>
+     */
+    public ParagraphBuilder addText(String text) {
+        return addText(text, null);
+    }
+
+    /**
+     * Добавляет форматированный текстовый фрагмент в общую последовательность.
+     */
+    public ParagraphBuilder addText(String text, TextStyle style) {
+        return text(text, style);
+    }
+
+    /**
+     * Добавляет inline-изображение в общую последовательность элементов.
+     */
+    public ParagraphBuilder addImage(InlineImage image) {
+        elements.add(Objects.requireNonNull(image, "Image must not be null"));
+        return this;
+    }
+
+    /**
+     * Добавляет изображение из самостоятельного блока документа.
+     *
+     * <p>Принимается только {@link ImagePlacement#INLINE}: плавающее
+     * изображение не является элементом текстового потока абзаца.</p>
+     *
+     * @throws IllegalArgumentException если {@code placement} — FLOATING
+     */
+    public ParagraphBuilder addImage(ImageContent image) {
+        Objects.requireNonNull(image, "Image must not be null");
+
+        if (image.getPlacement() != ImagePlacement.INLINE) {
+            throw new IllegalArgumentException(
+                    "Only INLINE placement is allowed inside a paragraph");
+        }
+
+        elements.add(new InlineImage(
+                image.getData(), image.getName(), image.getAltText(),
+                image.getWidthEmu(), image.getHeightEmu()));
+        return this;
+    }
+
+    /**
+     * Добавляет inline-изображение из бинарных данных.
+     *
+     * @param widthEmu  ширина в EMU (914400 EMU = 1 дюйм); должна быть положительной
+     * @param heightEmu высота в EMU; должна быть положительной
+     */
+    public ParagraphBuilder addImage(
+            byte[] data, long widthEmu, long heightEmu) {
+
+        elements.add(new InlineImage(data, null, null, widthEmu, heightEmu));
+        return this;
+    }
+
+    /**
+     * Добавляет inline-изображение из потока.
+     *
+     * <p>Поток читается полностью, но не закрывается: ответственность
+     * закрытия остаётся у вызывающего кода.</p>
+     *
+     * @throws IllegalArgumentException если данные не читаются или пустые
+     */
+    public ParagraphBuilder addImage(
+            InputStream inputStream, long widthEmu, long heightEmu) {
+
+        Objects.requireNonNull(inputStream, "InputStream must not be null");
+
+        byte[] data;
+        try {
+            data = inputStream.readAllBytes();
+        } catch (IOException e) {
+            throw new IllegalArgumentException(
+                    "Failed to read image data from InputStream", e);
+        }
+
+        return addImage(data, widthEmu, heightEmu);
     }
 
     public ParagraphBuilder alignment(ParagraphAlignment alignment) {
@@ -144,6 +234,6 @@ public final class ParagraphBuilder {
             styleId
         );
 
-        return new ParagraphContent(runs, settings);
+        return ParagraphContent.of(elements, settings);
     }
 }
