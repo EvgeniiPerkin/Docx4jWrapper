@@ -57,15 +57,12 @@ public final class TableTransfer {
      * @param result результат поиска; обязателен
      * @return извлечённые данные таблицы
      * @throws NullPointerException если {@code result} — {@code null}
+     * @throws IllegalArgumentException если результат не принадлежит
+     *         этому документу (индекс вне границ или снимок не совпадает)
      */
     public TableData extract(TableSearchResult result) {
         Objects.requireNonNull(result, "Result must not be null");
-        List<Tbl> tables = findAllTables();
-        if (result.getDocumentIndex() >= tables.size()) {
-            throw new IllegalStateException(
-                    "Document index out of bounds: " + result.getDocumentIndex());
-        }
-        Tbl table = tables.get(result.getDocumentIndex());
+        Tbl table = requireOwnedTable(result);
         return Docx4jTableDataExtractor.extract(table);
     }
 
@@ -111,20 +108,62 @@ public final class TableTransfer {
      * @return этот фасад для chaining
      * @throws NullPointerException если {@code result} — {@code null}
      * @throws IllegalStateException если {@link #buildTable} ещё не вызывался
+     * @throws IllegalArgumentException если результат не принадлежит
+     *         этому документу (индекс вне границ или снимок не совпадает)
      */
     public TableTransfer insertAfter(TableSearchResult result) {
         Objects.requireNonNull(result, "Result must not be null");
         requirePendingTable();
-        
-        List<Tbl> tables = findAllTables();
-        if (result.getDocumentIndex() >= tables.size()) {
-            throw new IllegalStateException(
-                    "Document index out of bounds: " + result.getDocumentIndex());
-        }
-        Tbl reference = tables.get(result.getDocumentIndex());
+        Tbl reference = requireOwnedTable(result);
         inserter.insertAfter(reference, pendingTable);
         pendingTable = null;
         return this;
+    }
+
+    /**
+     * Возвращает таблицу, которой принадлежит результат поиска.
+     *
+     * <p>{@code documentIndex} сам по себе не является доказательством
+     * принадлежности: два документа могут иметь таблицы с одинаковыми
+     * индексами. Поэтому содержимое таблицы дополнительно сверяется
+     * с текстовым снимком результата поиска.</p>
+     *
+     * @param result результат поиска; обязательна
+     * @return таблица документа
+     * @throws IllegalArgumentException если индекс вне границ документа
+     *         или содержимое таблицы не совпадает со снимком результата
+     */
+    private Tbl requireOwnedTable(TableSearchResult result) {
+        List<Tbl> tables = findAllTables();
+        int index = result.getDocumentIndex();
+        if (index < 0 || index >= tables.size()) {
+            throw new IllegalArgumentException(
+                    "Document index out of bounds: " + index);
+        }
+        Tbl table = tables.get(index);
+        if (!matchesSnapshot(table, result.getRows())) {
+            throw new IllegalArgumentException(
+                    "Search result does not belong to this document");
+        }
+        return table;
+    }
+
+    /** Сверка снимка строк с текущим содержимым таблицы. */
+    private boolean matchesSnapshot(Tbl table, List<List<String>> snapshot) {
+        TableData actual = Docx4jTableDataExtractor.extract(table);
+        List<TableRow> rows = actual.getRows();
+        if (rows.size() != snapshot.size()) {
+            return false;
+        }
+        for (int r = 0; r < rows.size(); r++) {
+            List<String> actualCells = rows.get(r).getCells().stream()
+                    .map(cell -> cell.getText() == null ? "" : cell.getText())
+                    .toList();
+            if (!actualCells.equals(snapshot.get(r))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void requirePendingTable() {
