@@ -7,6 +7,7 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.Tbl;
 
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableDataExtractor;
+import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableFinder;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableDataMapper;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableInserter;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableApplier;
@@ -134,13 +135,6 @@ public final class TableTransfer {
     }
 
     private List<Tbl> findAllTables() {
-        // TODO: рекурсивный обход для получения всех таблиц в порядке следования
-        // Временно: только таблицы основного тела
-        return pkg.getMainDocumentPart()
-                .getJaxbElement().getBody().getContent()
-                .stream()
-                .filter(obj -> obj instanceof Tbl)
-                .map(obj -> (Tbl) obj)
-                .toList();
+        return Docx4jTableFinder.collectTables(pkg);
     }
 }

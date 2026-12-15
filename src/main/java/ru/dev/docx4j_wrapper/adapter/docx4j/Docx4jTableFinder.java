@@ -153,6 +153,41 @@ public final class Docx4jTableFinder {
     }
 
     /**
+     * Все таблицы документа в порядке обхода (обход до-вглубь,
+     * включая вложенные таблицы ячеек); только основное тело,
+     * headers/footers не обходятся. Документ не изменяется.
+     *
+     * @param pkg пакет DOCX; обязателен
+     * @return список таблиц в порядке обхода
+     */
+    public static List<Tbl> collectTables(WordprocessingMLPackage pkg) {
+        List<Tbl> tables = new ArrayList<>();
+        collectTablesInto(
+                pkg.getMainDocumentPart().getJaxbElement()
+                        .getBody().getContent(),
+                tables);
+        return tables;
+    }
+
+    private static void collectTablesInto(List<Object> content,
+                                          List<Tbl> tables) {
+        for (Object element : content) {
+            if (unwrap(element) instanceof Tbl table) {
+                tables.add(table);
+                for (Object rowElement : table.getContent()) {
+                    if (unwrap(rowElement) instanceof Tr row) {
+                        for (Object cellElement : row.getContent()) {
+                            if (unwrap(cellElement) instanceof Tc cell) {
+                                collectTablesInto(cell.getContent(), tables);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * Нормализация: CR, LF, табуляции и любые последовательности
      * пробелов приводятся к одному пробелу, пробелы по краям удаляются.
      */

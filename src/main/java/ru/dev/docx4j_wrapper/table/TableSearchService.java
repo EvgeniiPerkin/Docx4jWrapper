@@ -83,12 +83,14 @@ public final class TableSearchService {
     /**
      * Обход всех таблиц документа в порядке расположения (включая
      * вложенные): {@link Tbl} → его индекс, начиная с нуля.
+     * Переиспользует обход {@link Docx4jTableFinder#collectTables}.
      */
     private Map<Tbl, Integer> collectTableIndexes() {
         Map<Tbl, Integer> indexes = new IdentityHashMap<>();
-        List<Object> content = pkg.getMainDocumentPart().getJaxbElement()
-                .getBody().getContent();
-        collectIndexes(content, indexes, new int[]{0});
+        List<Tbl> tables = Docx4jTableFinder.collectTables(pkg);
+        for (int i = 0; i < tables.size(); i++) {
+            indexes.put(tables.get(i), i);
+        }
         return indexes;
     }
 
