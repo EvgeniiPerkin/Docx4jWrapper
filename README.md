@@ -231,6 +231,29 @@ transfer.buildTable(data, new TableSettings(100.0, TableAlignment.CENTER, true))
 transfer.append();                    // или transfer.insertAfter(result)
 ```
 
+#### Импорт таблицы из одного документа в другой (упрощённый пример)
+
+```java
+// Документ-источник: сохранён как source.docx (таблица 3×10 с ценами)
+DocumentContext source = DocumentFactory.from(loadPackage("source.docx"));
+TableTransfer sourceTransfer = new TableTransfer(source);
+
+// Найти таблицу по заголовку, извлечь данные
+TableData data = sourceTransfer.extract(
+        sourceTransfer.find(new TableSearchCriteria(List.of("Товар"))).get(0));
+
+// Документ-приёмник: вставить таблицу в конец
+DocumentContext target = DocumentFactory.create();
+TableTransfer targetTransfer = new TableTransfer(target);
+targetTransfer.buildTable(data, new TableSettings(100.0, TableAlignment.CENTER, true))
+        .append();
+
+target.getWordPackage().save(new File("target.docx"));
+```
+
+Полный пример с форматированием цен (добавление «₽» к третьей колонке)
+см. `TableImportVisualDemo` в тестах.
+
 ### 11. Валидация макета
 
 ```java
