@@ -299,4 +299,36 @@ class Docx4jTableFinderTest {
         }
         return sb.toString();
     }
+
+    // --- collectTables -------------------------------------------------
+
+    @Test
+    @DisplayName("collectTables: пустой документ → пустой список")
+    void collectEmptyDocument() {
+        assertEquals(0, Docx4jTableFinder.collectTables(pkg).size());
+    }
+
+    @Test
+    @DisplayName("collectTables: простые таблицы в порядке добавления")
+    void collectSimpleTables() {
+        Tbl first = addTable("Первая", 0);
+        Tbl second = addTable("Вторая", 0);
+        assertEquals(List.of(first, second),
+                Docx4jTableFinder.collectTables(pkg));
+    }
+
+    @Test
+    @DisplayName("collectTables: depth-first — внешняя, вложенная, следующие")
+    void collectDepthFirst() {
+        Tbl nested = addNestedTable("Заголовок вложенной");
+        Tbl outer = null;
+        // addNestedTable добавляет внешнюю таблицу в тело и возвращает вложенную
+        for (Object o : pkg.getMainDocumentPart().getContent()) {
+            if (o instanceof Tbl t) { outer = t; break; }
+        }
+        Tbl after = addTable("После", 0);
+        assertNotNull(outer);
+        assertEquals(List.of(outer, nested, after),
+                Docx4jTableFinder.collectTables(pkg));
+    }
 }

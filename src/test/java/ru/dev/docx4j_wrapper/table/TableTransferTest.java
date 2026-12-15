@@ -11,12 +11,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import ru.dev.docx4j_wrapper.builder.TableRowBuilder;
-import ru.dev.docx4j_wrapper.builder.TableBuilder;
-import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.core.DocumentFactory;
 import ru.dev.docx4j_wrapper.settings.TableSettings;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
+import org.docx4j.wml.Tc;
+import org.docx4j.wml.Tr;
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.openpackaging.parts.PartName;
 
 @DisplayName("TableTransfer (контракт)")
 class TableTransferTest {
@@ -162,5 +163,92 @@ class TableTransferTest {
                 fail("Unexpected return type: " + method);
             }
         }
+    }
+
+    @Test
+    @DisplayName("insertAfter вложенной таблицы: вставляет после вложенной, не после родителя")
+    void shouldInsertAfterNestedTable() {
+        Tbl outer = addNestedTable();
+        transfer.buildTable(new TableData(List.of(
+                        new TableRow(0, List.of(new TableCell(0, 0, "new", 1))))),
+                new TableSettings(null, null, true));
+
+        // Вложенная таблица имеет documentIndex = 1
+        TableSearchResult nestedResult = new TableSearchResult("nested", 1, List.of());
+        transfer.insertAfter(nestedResult);
+
+        List<Tbl> tables = ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableFinder.collectTables(pkg);
+        assertEquals(3, tables.size());
+        // Новая таблица вставлена после вложенной (индекс 2)
+        Tbl newTable = tables.get(2);
+        assertEquals("new", firstCellText(newTable));
+    }
+
+    @Test
+    @DisplayName("Поиск не включает таблицы из headers/footers")
+    void shouldExcludeHeaderFooterTables() {
+        addNestedTable();
+        Tbl headerTable = addTableToHeader();
+        assertNotNull(headerTable);
+
+        List<Tbl> tables = ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableFinder.collectTables(pkg);
+        assertFalse(tables.contains(headerTable));
+    }
+
+    private Tbl addNestedTable() {
+        Tbl outer = factory.createTbl();
+        pkg.getMainDocumentPart().getContent().add(outer);
+        Tr tr = factory.createTr();
+        Tc outerCell = factory.createTc();
+        tr.getContent().add(outerCell);
+        outer.getContent().add(tr);
+        Tbl nested = factory.createTbl();
+        outerCell.getContent().add(nested);
+        Tr nestedTr = factory.createTr();
+        nestedTr.getContent().add(factory.createTc());
+        nested.getContent().add(nestedTr);
+        return outer;
+    }
+
+    private Tbl addTableToHeader() {
+        try {
+            HeaderPart part = new HeaderPart();
+            part.setPartName(new PartName("/word/header1.xml"));
+            org.docx4j.wml.Hdr hdr = factory.createHdr();
+            Tbl t = factory.createTbl();
+            Tr tr = factory.createTr();
+            tr.getContent().add(factory.createTc());
+            t.getContent().add(tr);
+            hdr.getContent().add(t);
+            part.setJaxbElement(hdr);
+            return t;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private String firstCellText(Tbl table) {
+        for (Object row : table.getContent()) {
+            if (row instanceof Tr tr) {
+                for (Object cell : tr.getContent()) {
+                    if (cell instanceof Tc tc) {
+                        for (Object o : tc.getContent()) {
+                            if (o instanceof org.docx4j.wml.P p) {
+                                for (Object pr : p.getContent()) {
+                                    if (pr instanceof org.docx4j.wml.R r) {
+                                        for (Object ro : r.getContent()) {
+                                            if (ro instanceof org.docx4j.wml.Text txt) {
+                                                return txt.getValue();
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null;
     }
 }
