@@ -227,7 +227,11 @@ public final class Docx4jImageApplier {
                 anchor.setWrapSquare(square);
             }
             case TIGHT -> {
-                anchor.setWrapTight(new CTWrapTight());
+                CTWrapTight tight = new CTWrapTight();
+                tight.setWrapText(org.docx4j.dml.wordprocessingDrawing.STWrapText.BOTH_SIDES);
+                tight.setWrapPolygon(buildWrapPolygon(
+                        content.getWidthEmu(), content.getHeightEmu()));
+                anchor.setWrapTight(tight);
             }
             case TOP_AND_BOTTOM -> {
                 anchor.setWrapTopAndBottom(new CTWrapTopBottom());
@@ -235,7 +239,11 @@ public final class Docx4jImageApplier {
             case BEHIND_TEXT, IN_FRONT_OF_TEXT -> {
                 // В OOXML обтекание «сзади/спереди» выражается
                 // через wp:wrapThrough + behindDoc.
-                anchor.setWrapThrough(new CTWrapThrough());
+                CTWrapThrough through = new CTWrapThrough();
+                through.setWrapText(org.docx4j.dml.wordprocessingDrawing.STWrapText.BOTH_SIDES);
+                through.setWrapPolygon(buildWrapPolygon(
+                        content.getWidthEmu(), content.getHeightEmu()));
+                anchor.setWrapThrough(through);
             }
         }
 
@@ -261,6 +269,37 @@ public final class Docx4jImageApplier {
         P paragraph = factory.createP();
         paragraph.getContent().add(run);
         return paragraph;
+    }
+
+    /**
+     * Прямоугольный контур обтекания для wrapTight/wrapThrough.
+     * Word не открывает документ, если у этих обтеканий нет
+     * {@code wp:wrapPolygon}; координаты — в EMU, как у extent.
+     */
+    private org.docx4j.dml.wordprocessingDrawing.CTWrapPath buildWrapPolygon(
+            long widthEmu, long heightEmu) {
+        org.docx4j.dml.wordprocessingDrawing.CTWrapPath polygon =
+                new org.docx4j.dml.wordprocessingDrawing.CTWrapPath();
+        polygon.setEdited(false);
+        org.docx4j.dml.CTPoint2D start = new org.docx4j.dml.CTPoint2D();
+        start.setX(0L);
+        start.setY(0L);
+        polygon.setStart(start);
+        long[][] points = {
+                {0L, heightEmu},
+                {widthEmu, heightEmu},
+                {widthEmu, 0L},
+                {0L, 0L},
+        };
+        java.util.List<org.docx4j.dml.CTPoint2D> lineTo = new java.util.ArrayList<>();
+        for (long[] p : points) {
+            org.docx4j.dml.CTPoint2D pt = new org.docx4j.dml.CTPoint2D();
+            pt.setX(p[0]);
+            pt.setY(p[1]);
+            lineTo.add(pt);
+        }
+        polygon.getLineTo().addAll(lineTo);
+        return polygon;
     }
 
     /** {@code wp:docPr}: id, name, descr. */
