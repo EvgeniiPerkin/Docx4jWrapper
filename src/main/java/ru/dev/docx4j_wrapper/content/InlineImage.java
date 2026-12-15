@@ -28,7 +28,7 @@ import java.util.Objects;
  *       обязательна, должна быть положительной.</li>
  * </ul>
  */
-public final class InlineImage {
+public final class InlineImage implements ParagraphContentElement {
 
     private final byte[] data;
     private final String name;

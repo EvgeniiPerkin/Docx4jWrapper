@@ -4,7 +4,7 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 
-public class TextRun {
+public class TextRun implements ParagraphContentElement {
 
     private final String text;
     private final TextStyle style;
