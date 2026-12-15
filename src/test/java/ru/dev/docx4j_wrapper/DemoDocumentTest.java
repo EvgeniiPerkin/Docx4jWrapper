@@ -15,8 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import ru.dev.docx4j_wrapper.builder.DocumentBuilder;
+import ru.dev.docx4j_wrapper.builder.FooterBuilder;
+import ru.dev.docx4j_wrapper.builder.HeaderBuilder;
+import ru.dev.docx4j_wrapper.builder.HeaderFooterBuilder;
 import ru.dev.docx4j_wrapper.builder.ImageContentBuilder;
+import ru.dev.docx4j_wrapper.builder.NumberingBuilder;
+import ru.dev.docx4j_wrapper.builder.PageNumberBuilder;
 import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
+import ru.dev.docx4j_wrapper.builder.ParagraphStyleBuilder;
 import ru.dev.docx4j_wrapper.builder.StyleBuilder;
 import ru.dev.docx4j_wrapper.builder.TableBuilder;
 import ru.dev.docx4j_wrapper.builder.TableCellBuilder;
@@ -29,6 +35,9 @@ import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.GutterSettings;
 import ru.dev.docx4j_wrapper.settings.HeaderFooterSettings;
 import ru.dev.docx4j_wrapper.settings.MarginSettings;
+import ru.dev.docx4j_wrapper.settings.NumberingDefinition;
+import ru.dev.docx4j_wrapper.settings.NumberingReference;
+import ru.dev.docx4j_wrapper.settings.PageNumberSettings;
 import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.PageSizeSettings;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
@@ -40,7 +49,11 @@ import ru.dev.docx4j_wrapper.settings.enums.BorderStyle;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
+import ru.dev.docx4j_wrapper.settings.enums.NumberSuffix;
+import ru.dev.docx4j_wrapper.settings.enums.NumberingFormat;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
+import ru.dev.docx4j_wrapper.settings.enums.PageNumberFormat;
+import ru.dev.docx4j_wrapper.settings.enums.PageNumberPosition;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
@@ -54,9 +67,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Генерирует демонстрационный документ, показывающий все возможности
- * обёртки: стили текста, выравнивание, отступы, таблицы (границы,
+ * обёртки: именованные абзацные стили, стили текста, выравнивание,
+ * отступы, нумерованные и маркированные списки, таблицы (границы,
  * объединение ячеек, заливка, отступы), изображения (inline и floating),
- * секции с разными настройками страницы.
+ * номера страниц, колонтитулы, секции с разными настройками страницы.
  *
  * Файл сохраняется в target/test-docs/demo.docx для визуального
  * просмотра в Word.
@@ -73,7 +87,33 @@ class DemoDocumentTest {
         DocumentContext context = DocumentFactory.create();
         builder = new DocumentBuilder(context);
 
-        // ===== Секция 1: A4 книжная, поля 2 см, красная рамка =====
+        // ===== Именованные абзацные стили (реестр документа) =====
+        // Стиль "DemoBody" — базовый; "DemoQuote" наследуется от него (basedOn).
+        builder.addStyle(ParagraphStyleBuilder.create()
+            .id("DemoBody")
+            .name("Demo Body")
+            .spacing(twips(120), twips(120))
+            .textStyle(new StyleBuilder().fontSize(12).build())
+            .build());
+
+        builder.addStyle(ParagraphStyleBuilder.create()
+            .id("DemoQuote")
+            .name("Demo Quote")
+            .basedOn("DemoBody")
+            .indentation(twips(567), twips(567), null)
+            .textStyle(new StyleBuilder().italic().color("595959").build())
+            .build());
+
+        builder.addStyle(ParagraphStyleBuilder.create()
+            .id("DemoCentered")
+            .name("Demo Centered")
+            .alignment(ParagraphAlignment.CENTER)
+            .keepNext(true)
+            .textStyle(new StyleBuilder().bold().fontSize(13).color("1F4E79").build())
+            .build());
+
+        // ===== Секция 1: A4 книжная, поля 2 см, красная рамка,
+        // колонтитулы и номер страницы внизу по центру =====
         builder.section()
             .id("section-1")
             .name("Основная секция")
@@ -81,7 +121,27 @@ class DemoDocumentTest {
             .pageSettings(pageSettings(
                 PageFormat.A4, Orientation.PORTRAIT, 21.0, 29.7,
                 2.0, 2.0, 2.0, 2.0,
-                true, 12, "FF0000", BorderStyle.SINGLE, 24))
+                true, 12, "FF0000", BorderStyle.SINGLE, 24,
+                PageNumberBuilder.create()
+                    .enabled(true)
+                    .startFrom(1)
+                    .format(PageNumberFormat.DECIMAL)
+                    .position(PageNumberPosition.FOOTER_CENTER)
+                    .build()))
+            .headerFooter(new HeaderFooterBuilder()
+                .defaultHeader(new HeaderBuilder()
+                    .add(new ParagraphBuilder()
+                        .alignment(ParagraphAlignment.RIGHT)
+                        .text("Docx4jWrapper — демонстрация", style(9).italic().color("808080").build())
+                        .build())
+                    .build())
+                .defaultFooter(new FooterBuilder()
+                    .add(new ParagraphBuilder()
+                        .alignment(ParagraphAlignment.CENTER)
+                        .text("Страница ")
+                        .build())
+                    .build())
+                .build())
             .apply();
 
         // Заголовок документа
@@ -154,11 +214,105 @@ class DemoDocumentTest {
             .text("Абзац с левым отступом 1 см, отступом первой строки 0.5 см и интервалами: 12 пт сверху, 6 пт снизу.")
             .build());
 
-        // ===== 4. Таблицы =====
-        heading("4. Таблицы");
+        // ===== 4. Именованные абзацные стили =====
+        heading("4. Именованные абзацные стили (ParagraphStyleBuilder)");
 
-        // 4.1. Базовая таблица
-        subheading("4.1. Базовая таблица: границы, ширина колонок, заголовочная строка (repeatHeader, cantSplit, высота строки, заливка)");
+        subheading("4.1. Стиль DemoBody (регистрация через DocumentBuilder.addStyle)");
+
+        builder.content().add(new ParagraphBuilder()
+            .style("DemoBody")
+            .text("Абзац со стилем DemoBody: базовый стиль из styles.xml с интервалами 6 пт и размером шрифта 12 пт.")
+            .build());
+
+        subheading("4.2. Стиль DemoQuote, наследуемый от DemoBody (basedOn)");
+
+        builder.content().add(new ParagraphBuilder()
+            .style("DemoQuote")
+            .text("Абзац со стилем DemoQuote: наследует DemoBody (basedOn), добавляет отступы слева и справа 1 см, курсив и серый цвет.")
+            .build());
+
+        subheading("4.3. Стиль DemoCentered (выравнивание и keepNext из стиля)");
+
+        builder.content().add(new ParagraphBuilder()
+            .style("DemoCentered")
+            .text("DemoCentered — жирный стиль по центру с keepNext")
+            .build());
+
+        builder.content().add(new ParagraphBuilder()
+            .text("Следующий абзац не привязан к стилю — он виден в контексте действия DemoCentered.")
+            .build());
+
+        // ===== 5. Списки =====
+        heading("5. Нумерованные и маркированные списки (NumberingBuilder)");
+
+        subheading("5.1. Нумерованный список (decimal, многоуровневый) и маркированный (bullet)");
+
+        NumberingDefinition numbered = NumberingBuilder.create()
+            .level(0)
+                .numFormat(NumberingFormat.DECIMAL)
+                .levelText("%1.")
+                .start(1)
+                .suffix(NumberSuffix.SPACE)
+                .numberPosition(twips(720))
+                .textIndent(twips(1080))
+            .level(1)
+                .numFormat(NumberingFormat.LOWER_LETTER)
+                .levelText("%2.")
+                .start(1)
+                .suffix(NumberSuffix.SPACE)
+                .numberPosition(twips(1440))
+                .textIndent(twips(1800))
+            .build();
+
+        builder.content().add(new ParagraphBuilder()
+            .numbering(new NumberingReference(numbered, 0))
+            .text("Первый уровень: пункт 1")
+            .build());
+        builder.content().add(new ParagraphBuilder()
+            .numbering(new NumberingReference(numbered, 0))
+            .text("Первый уровень: пункт 2")
+            .build());
+        builder.content().add(new ParagraphBuilder()
+            .numbering(new NumberingReference(numbered, 1))
+            .text("Второй уровень: подпункт a")
+            .build());
+        builder.content().add(new ParagraphBuilder()
+            .numbering(new NumberingReference(numbered, 1))
+            .text("Второй уровень: подпункт b")
+            .build());
+        builder.content().add(new ParagraphBuilder()
+            .numbering(new NumberingReference(numbered, 0))
+            .text("Первый уровень: пункт 3")
+            .build());
+
+        NumberingDefinition bulleted = NumberingBuilder.create()
+            .level(0)
+                .numFormat(NumberingFormat.BULLET)
+                .levelText("\u2022")
+                .start(1)
+                .suffix(NumberSuffix.SPACE)
+                .numberPosition(twips(720))
+                .textIndent(twips(1080))
+            .build();
+
+        builder.content().add(new ParagraphBuilder()
+            .numbering(new NumberingReference(bulleted, 0))
+            .text("Маркированный пункт 1")
+            .build());
+        builder.content().add(new ParagraphBuilder()
+            .numbering(new NumberingReference(bulleted, 0))
+            .text("Маркированный пункт 2")
+            .build());
+        builder.content().add(new ParagraphBuilder()
+            .numbering(new NumberingReference(bulleted, 0))
+            .text("Маркированный пункт 3")
+            .build());
+
+        // ===== 6. Таблицы =====
+        heading("6. Таблицы");
+
+        // 6.1. Базовая таблица
+        subheading("6.1. Базовая таблица: границы, ширина колонок, заголовочная строка (repeatHeader, cantSplit, высота строки, заливка)");
 
         TableBuilder table1 = new TableBuilder()
             .width(100)
@@ -197,8 +351,8 @@ class DemoDocumentTest {
 
         builder.content().add(table1.build());
 
-        // 4.2. Объединение ячеек
-        subheading("4.2. Объединение ячеек: columnSpan, verticalMerge, заливка, вертикальное выравнивание, отступы ячеек");
+        // 6.2. Объединение ячеек
+        subheading("6.2. Объединение ячеек: columnSpan, verticalMerge, заливка, вертикальное выравнивание, отступы ячеек");
 
         TableBuilder table2 = new TableBuilder()
             .width(100)
@@ -239,8 +393,8 @@ class DemoDocumentTest {
 
         builder.content().add(table2.build());
 
-        // 4.3. Кастомные границы, отступ таблицы, межклеточные интервалы
-        subheading("4.3. Кастомные границы (только горизонтальные), отступ таблицы, межклеточные интервалы");
+        // 6.3. Кастомные границы, отступ таблицы, межклеточные интервалы
+        subheading("6.3. Кастомные границы (только горизонтальные), отступ таблицы, межклеточные интервалы");
 
         TableBuilder table3 = new TableBuilder()
             .width(90)
@@ -272,10 +426,10 @@ class DemoDocumentTest {
 
         builder.content().add(table3.build());
 
-        // ===== 5. Изображения =====
-        heading("5. Изображения");
+        // ===== 7. Изображения =====
+        heading("7. Изображения");
 
-        subheading("5.1. Inline-изображение (PNG, 3\" × 2.25\")");
+        subheading("7.1. Inline-изображение (PNG, 3\" × 2.25\")");
 
         builder.content().add(ImageContentBuilder.create()
             .data(Path.of("src/test/resources/images/test.png"))
@@ -284,7 +438,7 @@ class DemoDocumentTest {
             .heightEmu(2057400L)
             .build());
 
-        subheading("5.2. Плавающее изображение (JPG, 2\" × 1.5\") с обтеканием текстом (TextWrap.SQUARE)");
+        subheading("7.2. Плавающее изображение (JPG, 2\" × 1.5\") с обтеканием текстом (TextWrap.SQUARE)");
 
         builder.content().add(ImageContentBuilder.create()
             .data(Path.of("src/test/resources/images/test.jpg"))
@@ -302,7 +456,8 @@ class DemoDocumentTest {
             .text("Этот текст обтекает плавающее изображение слева. Изображение закреплено в левом верхнем углу страницы (relativeFrom=\"page\"), а тип обтекания — SQUARE — позволяет тексту течь по обе стороны от него.")
             .build());
 
-        // ===== Секция 2: A4 альбомная, поля 1 см, синяя пунктирная рамка =====
+        // ===== Секция 2: A4 альбомная, поля 1 см, синяя пунктирная рамка,
+        // номер страницы римскими цифрами сверху справа, независимая нумерация =====
         builder.section()
             .id("section-2")
             .name("Альбомная секция")
@@ -310,7 +465,27 @@ class DemoDocumentTest {
             .pageSettings(pageSettings(
                 PageFormat.A4, Orientation.LANDSCAPE, 29.7, 21.0,
                 1.0, 1.0, 1.0, 1.0,
-                true, 12, "0000FF", BorderStyle.DASHED, 24))
+                true, 12, "0000FF", BorderStyle.DASHED, 24,
+                PageNumberBuilder.create()
+                    .enabled(true)
+                    .startFrom(1)
+                    .format(PageNumberFormat.UPPER_ROMAN)
+                    .position(PageNumberPosition.HEADER_RIGHT)
+                    .build()))
+            .headerFooter(new HeaderFooterBuilder()
+                .defaultHeader(new HeaderBuilder()
+                    .add(new ParagraphBuilder()
+                        .alignment(ParagraphAlignment.RIGHT)
+                        .text("Секция 2 — альбомная")
+                        .build())
+                    .build())
+                .defaultFooter(new FooterBuilder()
+                    .add(new ParagraphBuilder()
+                        .alignment(ParagraphAlignment.LEFT)
+                        .text("Нумерация римскими цифрами, независимая от первой секции")
+                        .build())
+                    .build())
+                .build())
             .apply();
 
         // ContentBuilder добавляет контент только в первую секцию
@@ -328,7 +503,8 @@ class DemoDocumentTest {
             .pageSettings(pageSettings(
                 PageFormat.A5, Orientation.PORTRAIT, 14.8, 21.0,
                 3.0, 3.0, 3.0, 3.0,
-                true, 16, "008000", BorderStyle.DOUBLE, 24))
+                true, 16, "008000", BorderStyle.DOUBLE, 24,
+                null))
             .apply();
 
         context.getMainDocumentPart().getContent().add(simpleParagraph(
@@ -367,7 +543,8 @@ class DemoDocumentTest {
             int borderSize,
             String borderColor,
             BorderStyle borderStyle,
-            int borderSpace) {
+            int borderSpace,
+            PageNumberSettings pageNumber) {
 
         return new PageSettings(
             format,
@@ -380,7 +557,8 @@ class DemoDocumentTest {
                 borderEnabled, borderSize, borderColor, borderStyle,
                 borderSpace, BorderDisplay.ALL_PAGES,
                 true, true, true, true),
-            VerticalAlignment.TOP);
+            VerticalAlignment.TOP,
+            pageNumber);
     }
 
     private void heading(String text) {
