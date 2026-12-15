@@ -5,6 +5,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.docx4j.dml.CTBlipFillProperties;
 import org.docx4j.dml.CTBlip;
 import org.docx4j.dml.CTNonVisualDrawingProps;
+import org.docx4j.dml.CTGeomGuideList;
+import org.docx4j.dml.CTNonVisualGraphicFrameProperties;
 import org.docx4j.dml.CTNonVisualPictureProperties;
 import org.docx4j.dml.CTPositiveSize2D;
 import org.docx4j.dml.CTPresetGeometry2D;
@@ -211,7 +213,13 @@ public final class Docx4jImageApplier {
         anchor.setBehindDoc(behind);
         switch (wrap) {
             case SQUARE -> {
-                anchor.setWrapSquare(new CTWrapSquare());
+                CTWrapSquare square = new CTWrapSquare();
+                square.setWrapText(org.docx4j.dml.wordprocessingDrawing.STWrapText.BOTH_SIDES);
+                square.setDistT(0L);
+                square.setDistB(0L);
+                square.setDistL(0L);
+                square.setDistR(0L);
+                anchor.setWrapSquare(square);
             }
             case TIGHT -> {
                 anchor.setWrapTight(new CTWrapTight());
@@ -227,6 +235,15 @@ public final class Docx4jImageApplier {
         }
 
         anchor.setDocPr(createDocPr(name, altText, docPrId));
+
+        CTNonVisualGraphicFrameProperties framePr =
+                new CTNonVisualGraphicFrameProperties();
+        org.docx4j.dml.CTGraphicalObjectFrameLocking locks =
+                new org.docx4j.dml.CTGraphicalObjectFrameLocking();
+        locks.setNoChangeAspect(true);
+        framePr.setGraphicFrameLocks(locks);
+        anchor.setCNvGraphicFramePr(framePr);
+
         anchor.setGraphic(buildPictureGraphic(imagePart,
                 name, docPrId, content.getWidthEmu(),
                 content.getHeightEmu()));
@@ -278,6 +295,7 @@ public final class Docx4jImageApplier {
 
         CTPresetGeometry2D prstGeom = new CTPresetGeometry2D();
         prstGeom.setPrst(STShapeType.RECT);
+        prstGeom.setAvLst(new CTGeomGuideList());
 
         CTShapeProperties spPr = new CTShapeProperties();
         spPr.setXfrm(xfrm);
