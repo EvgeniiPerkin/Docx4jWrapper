@@ -174,6 +174,14 @@ public final class Docx4jImageApplier {
             BinaryPartAbstractImage imagePart,
             String name, String altText, int docPrId) {
         Anchor anchor = new Anchor();
+        anchor.setDistT(0L);
+        anchor.setDistB(0L);
+        anchor.setDistL(114300L);
+        anchor.setDistR(114300L);
+        anchor.setSimplePosAttr(false);
+        anchor.setRelativeHeight(2);
+        anchor.setLayoutInCell(true);
+        anchor.setAllowOverlap(true);
 
         // Обязательные по схеме CT_Anchor элементы simplePos и
         // effectExtent — без них Word отклоняет документ.
