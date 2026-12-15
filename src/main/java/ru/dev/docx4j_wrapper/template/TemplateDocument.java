@@ -1,14 +1,15 @@
 package ru.dev.docx4j_wrapper.template;
 
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.Objects;
 
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 
+import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTextReplacer;
+
 /**
- * Загруженный DOCX-шаблон с набором замен текста.
+ * Загруженный DOCX-шаблон с заменой текста.
  *
  * <p>Публичный контракт сценария «открыть шаблон → заменить участки
  * текста → сохранить»:</p>
@@ -21,15 +22,13 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
  *
  * <p>Загруженный {@link WordprocessingMLPackage} хранится внутри и не
  * раскрывается в публичном API. {@link #replace(TemplateReplacements)}
- * на текущем этапе только сохраняет переданные замены (алгоритм замены
- * текста будет подключён позднее) и возвращает {@code this} для цепочек.
- * Документ при замене не мутируется.</p>
+ * мутирует документ на месте через {@link Docx4jTextReplacer} и
+ * возвращает {@code this} для цепочек; повторный вызов применяет новый
+ * набор замен к текущему состоянию документа.</p>
  */
 public final class TemplateDocument {
 
     private final WordprocessingMLPackage wordPackage;
-    private TemplateReplacements replacements = new TemplateReplacements(Map.of());
-    // Поле replacements будет использовано Docx4jTextReplacer на следующем шаге.
 
     private TemplateDocument(WordprocessingMLPackage wordPackage) {
         this.wordPackage = wordPackage;
@@ -58,19 +57,25 @@ public final class TemplateDocument {
     }
 
     /**
-     * Задаёт замены текста для документа.
+     * Применяет замены текста к документу.
      *
-     * <p>На текущем этапе замены только сохраняются и будут применены
-     * при подключении replacer'а; сам документ не изменяется.</p>
+     * <p>Мутирует загруженный DOCX на месте и возвращает {@code this}.
+     * Повторный вызов применяет новый набор замен к текущему состоянию
+     * документа.</p>
      *
      * @param replacements замены; обязательны
      * @return этот же документ для цепочек
-     * @throws NullPointerException если {@code replacements} — {@code null}
+     * @throws NullPointerException  если {@code replacements} — {@code null}
+     * @throws IllegalStateException если замена не удалась (исходная причина — в cause)
      */
     public TemplateDocument replace(TemplateReplacements replacements) {
         Objects.requireNonNull(replacements,
                 "Replacements must not be null");
-        this.replacements = replacements;
+        try {
+            new Docx4jTextReplacer(wordPackage, replacements).replace();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Failed to replace placeholders", e);
+        }
         return this;
     }
 
