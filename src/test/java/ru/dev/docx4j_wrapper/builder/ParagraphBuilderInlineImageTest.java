@@ -5,13 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.content.InlineImage;
@@ -247,6 +251,50 @@ class ParagraphBuilderInlineImageTest {
 
         assertEquals(3, content.getElements().size());
         assertEquals(2, content.getRuns().size());
+    }
+
+    @Test
+    @DisplayName("addImage(Path) читает файл сразу и сохраняет данные")
+    void addImage_path_readsImmediately(@TempDir Path tempDir)
+            throws IOException {
+        Path file = tempDir.resolve("img.bin");
+        Files.write(file, DATA);
+
+        ParagraphContent content = new ParagraphBuilder()
+                .addText("До ")
+                .addImage(file, WIDTH, HEIGHT)
+                .addText(" после")
+                .build();
+
+        assertEquals(3, content.getElements().size());
+        InlineImage image = (InlineImage) content.getElements().get(1);
+        assertArrayEquals(DATA, image.getData());
+
+        // Данные скопированы: изменение файла не влияет на модель.
+        Files.write(file, new byte[] {9, 9});
+        assertArrayEquals(DATA, image.getData());
+    }
+
+    @Test
+    @DisplayName("addImage(Path): ошибки чтения -> IllegalArgumentException")
+    void addImage_path_missingFile_throwsIllegalArgument(
+            @TempDir Path tempDir) {
+        Path missing = tempDir.resolve("missing.bin");
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> new ParagraphBuilder().addImage(missing, WIDTH, HEIGHT));
+
+        assertTrue(exception.getMessage().contains("missing.bin"));
+        assertInstanceOf(java.io.IOException.class, exception.getCause());
+    }
+
+    @Test
+    @DisplayName("addImage(Path): null path -> NullPointerException")
+    void addImage_path_null_throwsNpe() {
+        assertThrows(NullPointerException.class,
+                () -> new ParagraphBuilder().addImage(
+                        (Path) null, WIDTH, HEIGHT));
     }
 
     /**

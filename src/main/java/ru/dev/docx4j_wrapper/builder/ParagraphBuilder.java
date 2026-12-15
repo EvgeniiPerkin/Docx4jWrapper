@@ -3,6 +3,8 @@ package ru.dev.docx4j_wrapper.builder;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -151,6 +153,30 @@ public final class ParagraphBuilder {
         } catch (IOException e) {
             throw new IllegalArgumentException(
                     "Failed to read image data from InputStream", e);
+        }
+
+        return addImage(data, widthEmu, heightEmu);
+    }
+
+    /**
+     * Добавляет inline-изображение из файла.
+     *
+     * <p>Файл читается сразу при вызове; ресурсы закрываются
+     * автоматически ({@link Files#readAllBytes(Path)}).</p>
+     *
+     * @throws IllegalArgumentException если файл не существует или не читается
+     */
+    public ParagraphBuilder addImage(
+            Path path, long widthEmu, long heightEmu) {
+
+        Objects.requireNonNull(path, "Path must not be null");
+
+        byte[] data;
+        try {
+            data = Files.readAllBytes(path);
+        } catch (IOException e) {
+            throw new IllegalArgumentException(
+                    "Failed to read image file: " + path, e);
         }
 
         return addImage(data, widthEmu, heightEmu);
