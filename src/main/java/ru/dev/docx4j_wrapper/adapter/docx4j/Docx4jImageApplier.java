@@ -18,6 +18,7 @@ import org.docx4j.dml.STShapeType;
 import org.docx4j.dml.picture.CTPictureNonVisual;
 import org.docx4j.dml.picture.Pic;
 import org.docx4j.dml.wordprocessingDrawing.Anchor;
+import org.docx4j.dml.wordprocessingDrawing.CTEffectExtent;
 import org.docx4j.dml.wordprocessingDrawing.CTPosH;
 import org.docx4j.dml.wordprocessingDrawing.CTPosV;
 import org.docx4j.dml.wordprocessingDrawing.CTWrapSquare;
@@ -171,6 +172,20 @@ public final class Docx4jImageApplier {
             BinaryPartAbstractImage imagePart,
             String name, String altText, int docPrId) {
         Anchor anchor = new Anchor();
+
+        // Обязательные по схеме CT_Anchor элементы simplePos и
+        // effectExtent — без них Word отклоняет документ.
+        CTPoint2D simplePos = new CTPoint2D();
+        simplePos.setX(0L);
+        simplePos.setY(0L);
+        anchor.setSimplePos(simplePos);
+
+        CTEffectExtent effectExtent = new CTEffectExtent();
+        effectExtent.setL(0L);
+        effectExtent.setT(0L);
+        effectExtent.setR(0L);
+        effectExtent.setB(0L);
+        anchor.setEffectExtent(effectExtent);
 
         // Позиционирование относительно страницы.
         CTPosH posH = new CTPosH();
