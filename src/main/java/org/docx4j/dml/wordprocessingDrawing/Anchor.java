@@ -1,8 +1,9 @@
 // ВАЖНО: копия класса org.docx4j.dml.wordprocessingDrawing.Anchor из
 // docx4j-core 17.3.5, помещённая в src/main/java, чтобы перекрыть класс из jar.
-// В оригинале propOrder содержит wrap-* элементы ДО docPr/graphic,
-// что нарушает схему ECMA-376 (CT_Anchor) и мешает Word открывать документ.
-// Порядок полей исправлен: docPr, cNvGraphicFramePr, graphic, затем wrap-элементы.
+// Эмпирически (сверка с файлами, сохранёнными MS Word): Word сериализует
+// wrap-* элемент сразу после effectExtent и ДО docPr, а не после graphic
+// как предписывает схема ECMA-376 (CT_Anchor). Файлы с wrap-* после graphic
+// Word не открывает. Порядок полей приведён к фактическому выводу Word.
 
 package org.docx4j.dml.wordprocessingDrawing;
 
@@ -76,14 +77,14 @@ import org.jvnet.jaxb.lang.Child;
     "positionV",
     "extent",
     "effectExtent",
-    "docPr",
-    "cNvGraphicFramePr",
-    "graphic",
     "wrapNone",
     "wrapSquare",
     "wrapTight",
     "wrapThrough",
     "wrapTopAndBottom",
+    "docPr",
+    "cNvGraphicFramePr",
+    "graphic",
     "sizeRelH",
     "sizeRelV"
 })
