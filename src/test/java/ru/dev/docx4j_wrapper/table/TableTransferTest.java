@@ -168,7 +168,7 @@ class TableTransferTest {
     @Test
     @DisplayName("insertAfter вложенной таблицы: вставляет после вложенной, не после родителя")
     void shouldInsertAfterNestedTable() {
-        Tbl outer = addNestedTable();
+        addNestedTable();
         transfer.buildTable(new TableData(List.of(
                         new TableRow(0, List.of(new TableCell(0, 0, "new", 1))))),
                 new TableSettings(null, null, true));

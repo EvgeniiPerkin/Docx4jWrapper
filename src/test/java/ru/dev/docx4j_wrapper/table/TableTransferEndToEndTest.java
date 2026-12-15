@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
-import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.Tr;
@@ -38,7 +37,7 @@ class TableTransferEndToEndTest {
     @DisplayName("Сценарий append: find → extract → buildTable → append")
     void testAppendScenario() {
         // Создать исходную таблицу
-        Tbl original = createTableWithText("Заказы", "Товар 1", "Товар 2");
+        createTableWithText("Заказы", "Товар 1", "Товар 2");
         
         // Найти её
         List<TableSearchResult> results = transfer.find(
@@ -57,7 +56,7 @@ class TableTransferEndToEndTest {
         transfer.append();
         
         // Проверить итоговый порядок: две таблицы
-        MainDocumentPart part = pkg.getMainDocumentPart();
+        pkg.getMainDocumentPart();
         List<Tbl> tables = ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTableFinder
                 .collectTables(pkg);
         assertEquals(2, tables.size());
@@ -76,7 +75,7 @@ class TableTransferEndToEndTest {
     void testInsertAfterNestedScenario() {
         // Создать таблицу с вложенной
         Tbl outer = createTableWithText("Родитель", "Ячейка");
-        Tbl nested = createNestedTable(outer, "Вложенная", "Данные");
+        createNestedTable(outer, "Вложенная", "Данные");
         
         // Найти вложенную таблицу
         List<TableSearchResult> results = transfer.find(

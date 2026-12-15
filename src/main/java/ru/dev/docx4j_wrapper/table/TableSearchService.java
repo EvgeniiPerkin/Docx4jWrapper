@@ -94,26 +94,6 @@ public final class TableSearchService {
         return indexes;
     }
 
-    /** Рекурсивный сбор индексов таблиц. */
-    private void collectIndexes(List<Object> content,
-                                Map<Tbl, Integer> indexes, int[] counter) {
-        for (Object element : content) {
-            if (unwrap(element) instanceof Tbl table) {
-                indexes.put(table, counter[0]++);
-                for (Object rowElement : table.getContent()) {
-                    if (unwrap(rowElement) instanceof Tr row) {
-                        for (Object cellElement : row.getContent()) {
-                            if (unwrap(cellElement) instanceof Tc cell) {
-                                collectIndexes(cell.getContent(), indexes,
-                                        counter);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     /** Текстовый снимок таблицы: все строки и ячейки. */
     private List<List<String>> snapshot(Tbl table) {
         List<List<String>> rows = new ArrayList<>();
