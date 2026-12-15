@@ -1,6 +1,5 @@
 package ru.dev.docx4j_wrapper;
 
-import java.io.File;
 import java.io.FileOutputStream;
 import java.math.BigInteger;
 import java.nio.file.Path;
@@ -16,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import ru.dev.docx4j_wrapper.builder.DocumentBuilder;
-import ru.dev.docx4j_wrapper.builder.ImageBuilder;
+import ru.dev.docx4j_wrapper.builder.ImageContentBuilder;
 import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
 import ru.dev.docx4j_wrapper.builder.StyleBuilder;
 import ru.dev.docx4j_wrapper.builder.TableBuilder;
@@ -43,11 +42,13 @@ import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 import ru.dev.docx4j_wrapper.settings.enums.Orientation;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
+import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.VerticalAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.WrapType;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -276,20 +277,25 @@ class DemoDocumentTest {
 
         subheading("5.1. Inline-изображение (PNG, 3\" × 2.25\")");
 
-        File png = new File("src/test/resources/images/test.png");
-        P inlineImage = new ImageBuilder(context.getWordPackage())
-            .addImage(png, 2743200, 2057400)
-            .build();
-        context.getMainDocumentPart().getContent().add(inlineImage);
+        builder.content().add(ImageContentBuilder.create()
+            .data(Path.of("src/test/resources/images/test.png"))
+            .name("test.png")
+            .widthEmu(2743200L)
+            .heightEmu(2057400L)
+            .build());
 
         subheading("5.2. Плавающее изображение (JPG, 2\" × 1.5\") с обтеканием текстом (TextWrap.SQUARE)");
 
-        File jpg = new File("src/test/resources/images/test.jpg");
-        P floatingImage = new ImageBuilder(context.getWordPackage())
-            .addFloatingImage(jpg, 1828800, 1371600)
-            .textWrap(ImageBuilder.TextWrap.SQUARE)
-            .build();
-        context.getMainDocumentPart().getContent().add(floatingImage);
+        builder.content().add(ImageContentBuilder.create()
+            .data(Path.of("src/test/resources/images/test.jpg"))
+            .name("test.jpg")
+            .widthEmu(1828800L)
+            .heightEmu(1371600L)
+            .placement(ImagePlacement.FLOATING)
+            .horizontalPositionEmu(0L)
+            .verticalPositionEmu(0L)
+            .wrapType(WrapType.SQUARE)
+            .build());
 
         // Текст, обтекающий плавающее изображение
         builder.content().add(new ParagraphBuilder()
