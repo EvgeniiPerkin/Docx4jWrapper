@@ -19,7 +19,6 @@ import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
 import org.docx4j.wml.CTPageNumber;
 import org.docx4j.wml.CTRel;
-import org.docx4j.wml.FldChar;
 import org.docx4j.wml.FooterReference;
 import org.docx4j.wml.HdrFtrRef;
 import org.docx4j.wml.HeaderReference;
@@ -31,7 +30,6 @@ import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.SectPr;
-import org.docx4j.wml.STFldCharType;
 import org.docx4j.wml.Text;
 
 import ru.dev.docx4j_wrapper.settings.PageNumberSettings;
@@ -449,59 +447,18 @@ public class Docx4jPageNumberApplier {
     /**
      * Создаёт абзац с полем {@code PAGE}.
      *
-     * <p>Структура поля: {@code w:fldChar(BEGIN)} → {@code w:instrText(" PAGE ")}
-     * → {@code w:fldChar(SEPARATE)} → {@code w:t("1")} → {@code w:fldChar(END)}.
-     * Кэшированный результат {@code "1"} задаёт начальное отображаемое значение
-     * до пересчёта поля Word.</p>
+     * <p>Структура поля создаётся общим
+     * {@link Docx4jPageNumberFieldFactory#createPageNumberRun}: 
+     * {@code w:fldChar(BEGIN)} → {@code w:instrText(" PAGE ")} →
+     * {@code w:fldChar(SEPARATE)} → {@code w:t("1")} → {@code w:fldChar(END)}.</p>
      */
     private P createPageNumberFieldParagraph() {
         ObjectFactory factory = Context.getWmlObjectFactory();
 
         P paragraph = factory.createP();
-
-        R run = factory.createR();
-        run.getContent().add(createFldChar(factory, STFldCharType.BEGIN));
-        run.getContent().add(createInstrText(factory, " PAGE "));
-        run.getContent().add(createFldChar(factory, STFldCharType.SEPARATE));
-        run.getContent().add(createCachedResult(factory, "1"));
-        run.getContent().add(createFldChar(factory, STFldCharType.END));
-
-        paragraph.getContent().add(run);
+        paragraph.getContent().add(
+                Docx4jPageNumberFieldFactory.createPageNumberRun(null));
         return paragraph;
-    }
-
-    /**
-     * Создаёт элемент {@code w:fldChar} заданного типа.
-     */
-    private FldChar createFldChar(ObjectFactory factory, STFldCharType type) {
-        FldChar fldChar = factory.createFldChar();
-        fldChar.setFldCharType(type);
-        return fldChar;
-    }
-
-    /**
-     * Создаёт элемент {@code w:instrText} с заданной инструкцией поля.
-     *
-     * <p>Устанавливается {@code xml:space="preserve"}, чтобы сохранить
-     * пробелы в инструкции.</p>
-     */
-    private JAXBElement<Text> createInstrText(ObjectFactory factory, String instruction) {
-        Text text = factory.createText();
-        text.setValue(instruction);
-        text.setSpace("preserve");
-        return factory.createRInstrText(text);
-    }
-
-    /**
-     * Создаёт кэшированный результат поля ({@code w:t}) с заданным значением.
-     *
-     * <p>Задаёт начальное отображаемое значение до пересчёта поля Word.</p>
-     */
-    private JAXBElement<Text> createCachedResult(ObjectFactory factory, String value) {
-        Text text = factory.createText();
-        text.setValue(value);
-        text.setSpace("preserve");
-        return factory.createRT(text);
     }
 
     /**
