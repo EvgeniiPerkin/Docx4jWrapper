@@ -3,6 +3,7 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.docx4j.dml.wordprocessingDrawing.Inline;
+import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage;
 import org.docx4j.wml.Drawing;
 import org.docx4j.wml.ObjectFactory;
@@ -50,9 +51,31 @@ final class Docx4jInlineImageFactory {
      * @return созданная часть изображения
      */
     BinaryPartAbstractImage createImagePart(byte[] data) {
+        return createImagePart(data, null);
+    }
+
+    /**
+     * Создаёт image part и relationship; relationship регистрируется
+     * в {@code targetPart}.
+     *
+     * @param data       бинарные данные изображения; не пустые
+     * @param targetPart часть-владелец relationship (например
+     *                   {@code HeaderPart} для изображения в
+     *                   колонтитуле); {@code null} — MainDocumentPart
+     *                   (поведение по умолчанию)
+     */
+    BinaryPartAbstractImage createImagePart(byte[] data, Part targetPart) {
+        if (targetPart != null && targetPart.getPackage() == null) {
+            // Часть колонтитула может быть ещё не привязана к пакету;
+            // для создания её relationshipsPart пакет нужен.
+            targetPart.setPackage(context.getWordPackage());
+        }
         try {
-            return BinaryPartAbstractImage.createImagePart(
-                    context.getWordPackage(), data);
+            return targetPart == null
+                    ? BinaryPartAbstractImage.createImagePart(
+                            context.getWordPackage(), data)
+                    : BinaryPartAbstractImage.createImagePart(
+                            context.getWordPackage(), targetPart, data);
         } catch (Exception e) {
             throw new IllegalStateException(
                     "Failed to create image part", e);
@@ -84,9 +107,20 @@ final class Docx4jInlineImageFactory {
     Drawing createInlineDrawing(
             byte[] data, String name, String altText,
             long widthEmu, long heightEmu) {
+        return createInlineDrawing(
+                data, name, altText, widthEmu, heightEmu, null);
+    }
+
+    /**
+     * {@code wp:inline} с relationship, зарегистрированным в
+     * {@code targetPart}; {@code null} — MainDocumentPart.
+     */
+    Drawing createInlineDrawing(
+            byte[] data, String name, String altText,
+            long widthEmu, long heightEmu, Part targetPart) {
 
         Inline inline = createInline(
-                data, name, altText, widthEmu, heightEmu);
+                data, name, altText, widthEmu, heightEmu, targetPart);
 
         Drawing drawing = factory.createDrawing();
         drawing.getAnchorOrInline().add(inline);
@@ -99,9 +133,20 @@ final class Docx4jInlineImageFactory {
     Inline createInline(
             byte[] data, String name, String altText,
             long widthEmu, long heightEmu) {
+        return createInline(data, name, altText,
+                widthEmu, heightEmu, nextId(), null);
+    }
+
+    /**
+     * {@code wp:inline} сrelationship в {@code targetPart};
+     * {@code null} — MainDocumentPart.
+     */
+    Inline createInline(
+            byte[] data, String name, String altText,
+            long widthEmu, long heightEmu, Part targetPart) {
 
         return createInline(data, name, altText,
-                widthEmu, heightEmu, nextId());
+                widthEmu, heightEmu, nextId(), targetPart);
     }
 
     /**
@@ -111,8 +156,20 @@ final class Docx4jInlineImageFactory {
     Inline createInline(
             byte[] data, String name, String altText,
             long widthEmu, long heightEmu, int docPrId) {
+        return createInline(
+                data, name, altText, widthEmu, heightEmu, docPrId, null);
+    }
 
-        BinaryPartAbstractImage imagePart = createImagePart(data);
+    /**
+     * {@code wp:inline} с явным идентификатором и relationship,
+     * зарегистрированным в {@code targetPart} ({@code null} —
+     * MainDocumentPart).
+     */
+    Inline createInline(
+            byte[] data, String name, String altText,
+            long widthEmu, long heightEmu, int docPrId, Part targetPart) {
+
+        BinaryPartAbstractImage imagePart = createImagePart(data, targetPart);
 
         String resolvedName = name != null ? name : "image";
         String resolvedAltText = altText != null ? altText : resolvedName;

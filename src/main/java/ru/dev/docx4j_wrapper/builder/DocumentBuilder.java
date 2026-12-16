@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jDocumentWiring;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jSectionApplier;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.settings.ParagraphStyle;
@@ -19,6 +20,8 @@ public final class DocumentBuilder {
 
     private final DocumentContext context;
     private final Docx4jSectionApplier sectionApplier;
+    // null, если билдеру передан кастомный sectionApplier
+    private final Docx4jDocumentWiring wiring;
     private ContentBuilder contentBuilder;
 
     private final List<SectionSettings> sections = new ArrayList<>();
@@ -28,7 +31,13 @@ public final class DocumentBuilder {
     private final Map<String, ParagraphStyle> stylesById = new LinkedHashMap<>();
 
     public DocumentBuilder(DocumentContext context) {
-        this(context, new Docx4jSectionApplier());
+        this.context = Objects.requireNonNull(
+                context, "DocumentContext must not be null");
+
+        // Живой вид реестра стилей: стили, добавленные после создания
+        // билдера, тоже попадут в проверку абзацев в теле и в колонтитулах.
+        this.wiring = new Docx4jDocumentWiring(context, stylesById.keySet());
+        this.sectionApplier = wiring.sectionApplier();
     }
 
     public DocumentBuilder(
@@ -38,13 +47,16 @@ public final class DocumentBuilder {
         this.context = Objects.requireNonNull(
                 context, "DocumentContext must not be null");
 
+        this.wiring = null;
         this.sectionApplier = Objects.requireNonNull(
                 sectionApplier, "Docx4jSectionApplier must not be null");
     }
 
     public ContentBuilder content() {
         if (contentBuilder == null) {
-            contentBuilder = new ContentBuilder(context, stylesById.keySet());
+            contentBuilder = wiring != null
+                    ? new ContentBuilder(context, wiring.contentApplier())
+                    : new ContentBuilder(context, stylesById.keySet());
         }
         return contentBuilder;
     }

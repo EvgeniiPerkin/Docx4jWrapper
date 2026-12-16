@@ -25,6 +25,25 @@ public final class Docx4jContentApplier {
      */
     private final Docx4jImageApplier imageApplier;
 
+    /**
+     * Legacy-путь без контекста документа.
+     *
+     * <p>Ограничения:</p>
+     * <ul>
+     *   <li>проверка ссылок на стили отключена
+     *       ({@code registeredStyleIds == null}): ссылка на
+     *       несуществующий стиль не обнаружится и может привести к
+     *       некорректному DOCX;</li>
+     *   <li>изображения не поддерживаются: {@link ImageContent} бросает
+     *       {@link IllegalStateException};</li>
+     *   <li>нумерация не применяется: абзацы с нумерацией потеряют её.</li>
+     * </ul>
+     *
+     * @deprecated используйте конструкторы с {@link DocumentContext}
+     *         или сборку через {@link Docx4jDocumentWiring}; конструктор
+     *         оставлен только для обратной совместимости.
+     */
+    @Deprecated
     public Docx4jContentApplier() {
         this(new Docx4jParagraphApplier(), new Docx4jTableApplier());
     }
@@ -56,20 +75,45 @@ public final class Docx4jContentApplier {
     public Docx4jContentApplier(
             Docx4jParagraphApplier paragraphApplier,
             Docx4jTableApplier tableApplier) {
+        this(paragraphApplier, tableApplier, null);
+    }
+
+    /**
+     * Создаёт applier с готовыми экземплярами абзацев, таблиц и
+     * изображений; используется {@link Docx4jDocumentWiring} для
+     * разделения общего состояния (счётчики id, реестр нумерации)
+     * между содержимым документа и колонтитулами.
+     */
+    Docx4jContentApplier(
+            Docx4jParagraphApplier paragraphApplier,
+            Docx4jTableApplier tableApplier,
+            Docx4jImageApplier imageApplier) {
         this.paragraphApplier = Objects.requireNonNull(
             paragraphApplier, "ParagraphApplier must not be null");
         this.tableApplier = Objects.requireNonNull(
             tableApplier, "TableApplier must not be null");
-        this.imageApplier = null;
+        this.imageApplier = imageApplier;
     }
 
     public Object apply(ContentBlock content) {
+        return apply(content, null);
+    }
+
+    /**
+     * Применяет блок; {@code targetPart} — владелец relationship для
+     * изображений (например {@code HeaderPart} при наполнении
+     * колонтитула); {@code null} — MainDocumentPart.
+     */
+    public Object apply(
+            ContentBlock content,
+            org.docx4j.openpackaging.parts.Part targetPart) {
         if (content instanceof TableContent) {
             return tableApplier.apply((TableContent) content);
         }
         
         if (content instanceof ParagraphContent) {
-            return paragraphApplier.apply((ParagraphContent) content);
+            return paragraphApplier.apply(
+                    (ParagraphContent) content, targetPart);
         }
 
         if (content instanceof ImageContent) {
@@ -78,7 +122,7 @@ public final class Docx4jContentApplier {
                         "ImageContent requires Docx4jContentApplier "
                         + "created with DocumentContext");
             }
-            return imageApplier.apply((ImageContent) content);
+            return imageApplier.apply((ImageContent) content, targetPart);
         }
 
         throw new IllegalArgumentException(

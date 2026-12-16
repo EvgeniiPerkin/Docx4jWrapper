@@ -23,6 +23,15 @@ import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
+/**
+ * Применяет абзацы к docx4j.
+ *
+ * <p>Семантика проверки ссылок на стили ({@code w:pStyle}) зависит от
+ * {@code registeredStyleIds} (реестр стилей документа): {@code != null} —
+ * каждый {@code styleId} проверяется по реестру, незарегистрированный
+ * стиль отклоняется; {@code null} — проверка отключена, ссылка на
+ * несуществующий стиль пройдёт в DOCX как есть.</p>
+ */
 public final class Docx4jParagraphApplier {
 
     private final ObjectFactory factory;
@@ -46,6 +55,10 @@ public final class Docx4jParagraphApplier {
 
     /**
      * Создаёт applier с фабрикой inline-изображений.
+     *
+     * <p>{@code registeredStyleIds} имеет ту же семантику, что описана
+     * в Javadoc публичного конструктора: {@code null} — проверка ссылок
+     * на стили отключена.</p>
      */
     Docx4jParagraphApplier(
             Docx4jNumberingApplier numberingApplier,
@@ -61,8 +74,17 @@ public final class Docx4jParagraphApplier {
     /**
      * @param numberingApplier applier нумерации; может быть {@code null}
      * @param registeredStyleIds множество styleId стилей, зарегистрированных
-     *        в документном реестре; {@code null} — проверка отключена
-     *        (старое поведение)
+     *        в документном реестре; семантика зависит от значения:
+     *        <ul>
+     *          <li>{@code != null} — каждый {@code styleId} абзаца
+     *              проверяется по реестру; незарегистрированный стиль
+     *              отклоняется с {@link IllegalStateException};</li>
+     *          <li>{@code null} — проверка отключена: любой
+     *              {@code styleId} записывается в {@code w:pStyle} как
+     *              есть, и ссылка на несуществующий стиль может привести
+     *              к некорректному DOCX (Word молча откатится к стилю
+     *              по умолчанию).</li>
+     *        </ul>
      */
     public Docx4jParagraphApplier(
             Docx4jNumberingApplier numberingApplier,
@@ -75,6 +97,15 @@ public final class Docx4jParagraphApplier {
     }
 
     public P apply(ParagraphContent content) {
+        return apply(content, null);
+    }
+
+    /**
+     * Применяет абзац; {@code targetPart} — владелец relationship
+     * для inline-изображений (например {@code HeaderPart});
+     * {@code null} — MainDocumentPart.
+     */
+    public P apply(ParagraphContent content, org.docx4j.openpackaging.parts.Part targetPart) {
         P paragraph = factory.createP();
 
         applyParagraphSettings(paragraph, content.getSettings());
@@ -84,7 +115,7 @@ public final class Docx4jParagraphApplier {
             if (element instanceof TextRun textRun) {
                 paragraph.getContent().add(applyTextRun(textRun));
             } else if (element instanceof InlineImage image) {
-                paragraph.getContent().add(applyInlineImage(image));
+                paragraph.getContent().add(applyInlineImage(image, targetPart));
             } else if (element instanceof PageNumberRun pageNumberRun) {
                 paragraph.getContent().add(applyPageNumberRun(pageNumberRun));
             }
@@ -144,7 +175,8 @@ public final class Docx4jParagraphApplier {
             return;
         }
 
-        if (registeredStyleIds == null || !registeredStyleIds.contains(styleId)) {
+        // {@code null} — проверка отключена (см. Javadoc конструктора).
+        if (registeredStyleIds != null && !registeredStyleIds.contains(styleId)) {
             throw new IllegalStateException(
                     "Paragraph references unregistered style id '" + styleId + "'");
         }
@@ -189,7 +221,8 @@ public final class Docx4jParagraphApplier {
      * @throws IllegalStateException если applier создан без контекста
      *         документа (фабрика отсутствует)
      */
-    private R applyInlineImage(InlineImage image) {
+    private R applyInlineImage(InlineImage image,
+            org.docx4j.openpackaging.parts.Part targetPart) {
         if (imageFactory == null) {
             throw new IllegalStateException(
                     "InlineImage requires Docx4jParagraphApplier "
@@ -198,7 +231,7 @@ public final class Docx4jParagraphApplier {
 
         org.docx4j.wml.Drawing drawing = imageFactory.createInlineDrawing(
                 image.getData(), image.getName(), image.getAltText(),
-                image.getWidthEmu(), image.getHeightEmu());
+                image.getWidthEmu(), image.getHeightEmu(), targetPart);
 
         R run = factory.createR();
         run.getContent().add(factory.createRDrawing(drawing));

@@ -106,6 +106,16 @@ public final class Docx4jImageApplier {
      *                                  завершилось ошибкой
      */
     public P apply(ImageContent content) {
+        return apply(content, null);
+    }
+
+    /**
+     * Применяет изображение; {@code targetPart} — владелец
+     * relationship изображения (например {@code HeaderPart});
+     * {@code null} — MainDocumentPart.
+     */
+    public P apply(ImageContent content,
+            org.docx4j.openpackaging.parts.Part targetPart) {
         if (content == null) {
             throw new NullPointerException("Content must not be null");
         }
@@ -124,14 +134,15 @@ public final class Docx4jImageApplier {
             if (content.getPlacement() == ImagePlacement.FLOATING) {
                 // ImagePart + relationship (docx4j определяет формат сам).
                 BinaryPartAbstractImage imagePart =
-                        imageFactory.createImagePart(content.getData());
+                        imageFactory.createImagePart(
+                                content.getData(), targetPart);
                 return buildFloatingParagraph(content, imagePart,
                         name, altText, docPrId);
             }
 
             // INLINE: image part создаётся внутри фабрики.
             return buildInlineParagraph(content,
-                    name, altText, docPrId);
+                    name, altText, docPrId, targetPart);
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
@@ -142,13 +153,14 @@ public final class Docx4jImageApplier {
 
     /** INLINE: wp:inline через общую фабрику. */
     private P buildInlineParagraph(ImageContent content,
-            String name, String altText, int docPrId) {
+            String name, String altText, int docPrId,
+            org.docx4j.openpackaging.parts.Part targetPart) {
         Inline inline = imageFactory.createInline(
                 content.getData(),
                 name, altText,
                 content.getWidthEmu(),
                 content.getHeightEmu(),
-                docPrId);
+                docPrId, targetPart);
 
         Drawing drawing = factory.createDrawing();
         drawing.getAnchorOrInline().add(inline);

@@ -34,11 +34,33 @@ public final class Docx4jHeaderFooterApplier {
     private final Docx4jContentApplier contentApplier;
     private final Docx4jHeaderFooterPartFactory partFactory;
 
+    /**
+     * Legacy-путь без контекста документа.
+     *
+     * <p>Ограничения (унаследованы от {@link Docx4jContentApplier} без
+     * контекста): проверка ссылок на стили отключена, изображения в
+     * колонтитулах не поддерживаются, нумерация не применяется.</p>
+     *
+     * @deprecated используйте конструктор с
+     *         {@link Docx4jContentApplier}, собранным для документа,
+     *         или сборку через {@link Docx4jDocumentWiring}; конструктор
+     *         оставлен только для обратной совместимости.
+     */
+    @Deprecated
     public Docx4jHeaderFooterApplier() {
         this(new Docx4jContentApplier());
     }
 
-    Docx4jHeaderFooterApplier(Docx4jContentApplier contentApplier) {
+    /**
+     * Создаёт applier с заданным content-applier'ом.
+     *
+     * @param contentApplier applier содержимого; должен быть создан
+     *        через {@link Docx4jContentApplier#Docx4jContentApplier(
+     *        ru.dev.docx4j_wrapper.core.DocumentContext, java.util.Set)},
+     *        чтобы стили абзацев проходили проверку по реестру документа
+     *        и работали изображения (счётчик id общий для документа)
+     */
+    public Docx4jHeaderFooterApplier(Docx4jContentApplier contentApplier) {
         this.contentApplier = Objects.requireNonNull(
             contentApplier, "ContentApplier must not be null");
         this.partFactory = new Docx4jHeaderFooterPartFactory();
@@ -60,7 +82,10 @@ public final class Docx4jHeaderFooterApplier {
         Objects.requireNonNull(partName, "PartName must not be null");
 
         HeaderPart part = partFactory.createHeaderPart(partName);
-        fillContent(part.getJaxbElement().getContent(), content.getBlocks());
+        // Изображения колонтитула должны получить relationship
+        // в самом HeaderPart, а не в MainDocumentPart.
+        fillContent(part.getJaxbElement().getContent(),
+                content.getBlocks(), part);
         return part;
     }
 
@@ -80,7 +105,9 @@ public final class Docx4jHeaderFooterApplier {
         Objects.requireNonNull(partName, "PartName must not be null");
 
         FooterPart part = partFactory.createFooterPart(partName);
-        fillContent(part.getJaxbElement().getContent(), content.getBlocks());
+        // Изображения подвала — relationship в самом FooterPart.
+        fillContent(part.getJaxbElement().getContent(),
+                content.getBlocks(), part);
         return part;
     }
 
@@ -159,12 +186,13 @@ public final class Docx4jHeaderFooterApplier {
 
     private void fillContent(
             List<Object> target,
-            List<ContentBlock> blocks) {
+            List<ContentBlock> blocks,
+            org.docx4j.openpackaging.parts.Part targetPart) {
 
         Objects.requireNonNull(blocks, "blocks must not be null");
         for (ContentBlock block : blocks) {
             Objects.requireNonNull(block, "ContentBlock must not be null");
-            target.add(contentApplier.apply(block));
+            target.add(contentApplier.apply(block, targetPart));
         }
     }
 

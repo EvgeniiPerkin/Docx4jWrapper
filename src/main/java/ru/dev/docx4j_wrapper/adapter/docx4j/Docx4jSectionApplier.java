@@ -29,6 +29,33 @@ public final class Docx4jSectionApplier {
             PageLayoutApplier pageLayoutApplier,
             Docx4jBorderApplier borderApplier) {
 
+        this(pageLayoutApplier, borderApplier, new Docx4jHeaderFooterApplier());
+    }
+
+    /**
+     * Создаёт applier секций с заданным content-applier'ом для
+     * колонтитулов.
+     *
+     * <p>Передавайте {@link Docx4jContentApplier}, созданный через
+     * {@link Docx4jContentApplier#Docx4jContentApplier(
+     * ru.dev.docx4j_wrapper.core.DocumentContext, java.util.Set)},
+     * чтобы абзацы внутри header/footer проверялись по живому реестру
+     * стилей документа и изображения имели общий счётчик id.</p>
+     */
+    public Docx4jSectionApplier(
+            PageLayoutApplier pageLayoutApplier,
+            Docx4jBorderApplier borderApplier,
+            Docx4jContentApplier contentApplier) {
+
+        this(pageLayoutApplier, borderApplier,
+                new Docx4jHeaderFooterApplier(contentApplier));
+    }
+
+    private Docx4jSectionApplier(
+            PageLayoutApplier pageLayoutApplier,
+            Docx4jBorderApplier borderApplier,
+            Docx4jHeaderFooterApplier headerFooterApplier) {
+
         this.pageLayoutApplier = Objects.requireNonNull(
             pageLayoutApplier,
             "PageLayoutApplier must not be null");
@@ -37,7 +64,10 @@ public final class Docx4jSectionApplier {
             borderApplier,
             "Docx4jBorderApplier must not be null");
 
-        this.headerFooterApplier = new Docx4jHeaderFooterApplier();
+        this.headerFooterApplier = Objects.requireNonNull(
+            headerFooterApplier,
+            "Docx4jHeaderFooterApplier must not be null");
+
         this.pageNumberApplier = new Docx4jPageNumberApplier();
     }
 
