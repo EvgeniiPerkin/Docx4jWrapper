@@ -21,6 +21,7 @@ import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 public final class TableBuilder {
     private Double width;
+    private Double widthCm;
     private TableAlignment alignment;
     private Boolean borders;
     private TableIndent indent;
@@ -45,6 +46,76 @@ public final class TableBuilder {
         }
 
         this.width = width;
+        return this;
+    }
+
+    /**
+     * Задаёт абсолютную ширину таблицы в сантиметрах.
+     *
+     * <p>Абсолютная ширина записывается в DOCX как
+     * {@code w:tblW type="dxa"} (1 см = 1440/2.54 ≈ 566.93 twips).
+     * Взаимоисключает с {@link #width(double)} (проценты): если заданы
+     * обе, {@link #build()} бросает {@code IllegalStateException}.</p>
+     *
+     * @param widthCm ширина таблицы в см; должна быть положительной
+     * @return этот билдер
+     * @throws IllegalArgumentException если {@code widthCm <= 0}
+     */
+    public TableBuilder widthCm(double widthCm) {
+        if (widthCm <= 0) {
+            throw new IllegalArgumentException(
+                "Table width in cm must be greater than 0");
+        }
+
+        this.widthCm = widthCm;
+        return this;
+    }
+
+    /**
+     * Задаёт ширины столбцов в сантиметрах одним вызовом.
+     *
+     * <p>Сумма ширин столбцов обязана быть равна {@code totalWidthCm}
+     * (допуск 0.001 см). Каждая ширина пересчитывается в процент от
+     * общей ширины таблицы ({@code w / totalWidthCm * 100}) и добавляется
+     * через {@link #column(double)}; все существующие проверки
+     * (сумма = 100%, соответствие {@code columnSpan}) продолжают
+     * применяться в {@link #build()}.</p>
+     *
+     * <p>Ширины задаются пропорциями внутри таблицы: если у таблицы
+     * абсолютная ширина {@link #widthCm(double)}, колонки масштабируются
+     * от неё; иначе — от ширины страницы в процентах.</p>
+     *
+     * @param totalWidthCm полная ширина таблицы в см; должна быть положительной
+     * @param widthsCm ширины столбцов в см; каждая должна быть положительной
+     * @return этот билдер
+     * @throws IllegalArgumentException если {@code totalWidthCm <= 0},
+     *         какая-то ширина {@code <= 0} или их сумма не равна
+     *         {@code totalWidthCm}
+     */
+    public TableBuilder columnsCm(double totalWidthCm, double... widthsCm) {
+        if (totalWidthCm <= 0) {
+            throw new IllegalArgumentException(
+                "Total table width must be greater than 0");
+        }
+
+        double sum = 0;
+        for (double width : widthsCm) {
+            if (width <= 0) {
+                throw new IllegalArgumentException(
+                    "Column width must be greater than 0");
+            }
+            sum += width;
+        }
+
+        if (Math.abs(sum - totalWidthCm) > 0.001) {
+            throw new IllegalArgumentException(
+                "Sum of column widths must equal the total table width");
+        }
+
+        for (double width : widthsCm) {
+            column(width / totalWidthCm * 100.0);
+        }
+
         return this;
     }
 
@@ -96,6 +167,11 @@ public final class TableBuilder {
     }
 
     public TableContent build() {
+        if (width != null && widthCm != null) {
+            throw new IllegalStateException(
+                    "width (percent) and widthCm (absolute) are mutually exclusive");
+        }
+
         if (!columns.isEmpty()) {
             double totalWidth = columns.stream()
                     .mapToDouble(TableColumnSettings::getWidth)
@@ -133,7 +209,8 @@ public final class TableBuilder {
                 cellSpacing,
                 tableBorders,
                 borderSize,
-                borderColor
+                borderColor,
+                widthCm
         );
 
         return new TableContent(rows, settings, columns);

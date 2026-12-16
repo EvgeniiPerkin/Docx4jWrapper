@@ -141,7 +141,11 @@ public final class Docx4jTableApplier {
         Tbl table = factory.createTbl();
 
         if (tableContent.getSettings() != null) {
-            applyWidth(table, tableContent.getSettings().getWidth());
+            if (tableContent.getSettings().getWidthCm() != null) {
+                applyWidthCm(table, tableContent.getSettings().getWidthCm());
+            } else {
+                applyWidth(table, tableContent.getSettings().getWidth());
+            }
             applyAlignment(table, tableContent.getSettings().getAlignment());
             applyBorders(
                     table,
@@ -154,7 +158,10 @@ public final class Docx4jTableApplier {
             applyCellSpacing(table, tableContent.getSettings().getCellSpacing());
         }
         
-        applyColumns(table, tableContent.getColumns());
+        applyColumns(table, tableContent.getColumns(),
+                tableContent.getSettings() == null
+                        ? null
+                        : tableContent.getSettings().getWidthCm());
 
         for (TableRowContent rowContent : tableContent.getRows()) {
             if (tableContent.getColumns().isEmpty()) {
@@ -184,6 +191,26 @@ public final class Docx4jTableApplier {
         TblWidth tblWidth = factory.createTblWidth();
         tblWidth.setType("pct");
         tblWidth.setW(BigInteger.valueOf(Math.round(width * 50)));
+
+        tblPr.setTblW(tblWidth);
+    }
+
+    private void applyWidthCm(Tbl table, Double widthCm) {
+        if (widthCm == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TblPr tblPr = table.getTblPr();
+        if (tblPr == null) {
+            tblPr = factory.createTblPr();
+            table.setTblPr(tblPr);
+        }
+
+        TblWidth tblWidth = factory.createTblWidth();
+        tblWidth.setType(TblWidth.TYPE_DXA);
+        tblWidth.setW(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(widthCm)));
 
         tblPr.setTblW(tblWidth);
     }
@@ -385,7 +412,8 @@ public final class Docx4jTableApplier {
     
     private void applyColumns(
             Tbl table,
-            List<TableColumnSettings> columns) {
+            List<TableColumnSettings> columns,
+            Double widthCm) {
 
         if (columns == null || columns.isEmpty()) {
             return;
@@ -394,13 +422,37 @@ public final class Docx4jTableApplier {
         ObjectFactory factory = Context.getWmlObjectFactory();
         TblGrid grid = factory.createTblGrid();
 
-        for (TableColumnSettings column : columns) {
-            TblGridCol gridCol = factory.createTblGridCol();
+        if (widthCm != null) {
+            // Абсолютная ширина таблицы: сетка в dxa, последняя колонка
+            // получает остаток, чтобы сумма была точной.
+            long total = Docx4jUnitConverter.cmToDxa(widthCm);
+            long assigned = 0;
 
-            long width = Math.round(column.getWidth() * 100);
-            gridCol.setW(BigInteger.valueOf(width));
+            for (int i = 0; i < columns.size(); i++) {
+                long columnWidth;
 
-            grid.getGridCol().add(gridCol);
+                if (i == columns.size() - 1) {
+                    columnWidth = total - assigned;
+                } else {
+                    columnWidth = Math.round(
+                            columns.get(i).getWidth() / 100.0 * total);
+                    assigned += columnWidth;
+                }
+
+                TblGridCol gridCol = factory.createTblGridCol();
+                gridCol.setW(BigInteger.valueOf(columnWidth));
+
+                grid.getGridCol().add(gridCol);
+            }
+        } else {
+            for (TableColumnSettings column : columns) {
+                TblGridCol gridCol = factory.createTblGridCol();
+
+                long width = Math.round(column.getWidth() * 100);
+                gridCol.setW(BigInteger.valueOf(width));
+
+                grid.getGridCol().add(gridCol);
+            }
         }
 
         table.setTblGrid(grid);

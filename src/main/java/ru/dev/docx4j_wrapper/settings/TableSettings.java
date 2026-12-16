@@ -5,6 +5,7 @@ import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 public class TableSettings {
 
     private final Double width;
+    private final Double widthCm;
     private final TableAlignment alignment;
     private final Boolean borders;
     private final TableIndent indent;
@@ -67,7 +68,22 @@ public class TableSettings {
             TableBorders tableBorders,
             BorderSize borderSize,
             BorderColor borderColor) {
+        this(width, alignment, borders, indent, cellSpacing,
+                tableBorders, borderSize, borderColor, null);
+    }
+
+    public TableSettings(
+            Double width,
+            TableAlignment alignment,
+            Boolean borders,
+            TableIndent indent,
+            TableCellSpacing cellSpacing,
+            TableBorders tableBorders,
+            BorderSize borderSize,
+            BorderColor borderColor,
+            Double widthCm) {
         this.width = width;
+        this.widthCm = widthCm;
         this.alignment = alignment;
         this.borders = borders;
         this.indent = indent;
@@ -79,6 +95,10 @@ public class TableSettings {
 
     public Double getWidth() {
         return width;
+    }
+
+    public Double getWidthCm() {
+        return widthCm;
     }
 
     public TableAlignment getAlignment() {
