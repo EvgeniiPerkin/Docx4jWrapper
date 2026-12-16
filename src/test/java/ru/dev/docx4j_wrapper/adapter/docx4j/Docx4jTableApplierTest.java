@@ -159,6 +159,61 @@ class Docx4jTableApplierTest {
     }
 
     @Test
+    void shouldApplyAbsoluteTableWidthInCmAsDxa() {
+        TableContent tableContent = new TableBuilder()
+                .widthCm(2.54)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(tableContent);
+
+        assertNotNull(table.getTblPr());
+        assertNotNull(table.getTblPr().getTblW());
+
+        TblWidth width = table.getTblPr().getTblW();
+
+        assertEquals(TblWidth.TYPE_DXA, width.getType());
+        assertEquals(BigInteger.valueOf(1440), width.getW());
+    }
+
+    @Test
+    void shouldApplyGridColumnsInDxaWhenWidthCmSet() {
+        TableContent tableContent = new TableBuilder()
+                .widthCm(10.0)
+                .column(25.0)
+                .column(75.0)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(tableContent);
+
+        assertNotNull(table.getTblGrid());
+        assertEquals(2, table.getTblGrid().getGridCol().size());
+
+        // 10 см = 5669 twips (округление 1440 * 10 / 2.54)
+        // 25% → 1417, остаток (4252) → последней колонке
+        assertEquals(BigInteger.valueOf(1417),
+                table.getTblGrid().getGridCol().get(0).getW());
+        assertEquals(BigInteger.valueOf(5669 - 1417),
+                table.getTblGrid().getGridCol().get(1).getW());
+    }
+
+    @Test
+    void shouldKeepPercentGridWhenWidthCmNotSet() {
+        TableContent tableContent = new TableBuilder()
+                .width(100.0)
+                .column(30.0)
+                .column(70.0)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(tableContent);
+
+        assertEquals("pct", table.getTblPr().getTblW().getType());
+        assertEquals(BigInteger.valueOf(3000),
+                table.getTblGrid().getGridCol().get(0).getW());
+        assertEquals(BigInteger.valueOf(7000),
+                table.getTblGrid().getGridCol().get(1).getW());
+    }
+
+    @Test
     void shouldApplyLeftAlignment() {
         assertTableAlignment(TableAlignment.LEFT, JcEnumeration.LEFT);
     }

@@ -117,6 +117,54 @@ class TableRowBuilderTest {
                     () -> new TableRowBuilder().height(null),
                     "height(null) should throw NullPointerException");
         }
+
+        @Test
+        @DisplayName("heightCm(1.0, EXACT) → 567 twips")
+        void heightCm_oneCm_convertsTo567Twips() {
+            TableRowContent row = new TableRowBuilder()
+                    .add(cell("Первый"))
+                    .heightCm(1.0, RowHeightRule.EXACT)
+                    .build();
+
+            assertNotNull(row.getHeight());
+            assertEquals(BigInteger.valueOf(567), row.getHeight().getValue());
+            assertEquals(RowHeightRule.EXACT, row.getHeight().getRule());
+        }
+
+        @Test
+        @DisplayName("heightCm(2.54, AT_LEAST) → 1440 twips (1 дюйм)")
+        void heightCm_oneInch_convertsTo1440Twips() {
+            TableRowContent row = new TableRowBuilder()
+                    .heightCm(2.54, RowHeightRule.AT_LEAST)
+                    .build();
+
+            assertEquals(BigInteger.valueOf(1440), row.getHeight().getValue());
+            assertEquals(RowHeightRule.AT_LEAST, row.getHeight().getRule());
+        }
+
+        @Test
+        @DisplayName("heightCm(0) → IllegalArgumentException")
+        void heightCm_zero_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableRowBuilder().heightCm(0.0, RowHeightRule.EXACT),
+                    "heightCm(0) should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("heightCm(-1) → IllegalArgumentException")
+        void heightCm_negative_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableRowBuilder().heightCm(-1.0, RowHeightRule.EXACT),
+                    "heightCm(-1) should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("heightCm с null-правилом → NullPointerException")
+        void heightCm_nullRule_throwsNPE() {
+            assertThrows(NullPointerException.class,
+                    () -> new TableRowBuilder().heightCm(1.0, null),
+                    "heightCm(1.0, null) should throw NullPointerException");
+        }
     }
 
     // =====================================================================

@@ -449,6 +449,130 @@ class TableBuilderTest {
     }
 
     // =====================================================================
+    // 5.1. Абсолютная ширина таблицы (см) и колонки (см)
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Абсолютная ширина таблицы (см)")
+    class WidthCm {
+
+        @Test
+        @DisplayName("widthCm(12.5) сохраняется в модели")
+        void widthCm_preserved() {
+            TableContent table = new TableBuilder()
+                    .widthCm(12.5)
+                    .build();
+
+            assertEquals(12.5, table.getSettings().getWidthCm());
+            assertNull(table.getSettings().getWidth());
+        }
+
+        @Test
+        @DisplayName("widthCm(0) → IllegalArgumentException")
+        void widthCm_zero_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().widthCm(0.0),
+                    "widthCm(0) should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("widthCm(-10) → IllegalArgumentException")
+        void widthCm_negative_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().widthCm(-10.0),
+                    "widthCm(-10) should throw IllegalArgumentException");
+        }
+
+        @Test
+        @DisplayName("width() + widthCm() → IllegalStateException в build()")
+        void widthAndWidthCm_together_throwsISE() {
+            assertThrows(IllegalStateException.class,
+                    () -> new TableBuilder()
+                            .width(100.0)
+                            .widthCm(12.0)
+                            .build(),
+                    "width (percent) and widthCm (absolute) are mutually exclusive");
+        }
+
+        @Test
+        @DisplayName("По умолчанию widthCm не задан")
+        void widthCm_nullByDefault() {
+            TableContent table = new TableBuilder().build();
+
+            assertNull(table.getSettings().getWidthCm());
+        }
+    }
+
+    @Nested
+    @DisplayName("Ширины колонок в см")
+    class ColumnsCm {
+
+        @Test
+        @DisplayName("columnsCm(10, 2.5, 7.5) → колонки 25% и 75%")
+        void columnsCm_convertsToPercentages() {
+            TableContent table = new TableBuilder()
+                    .columnsCm(10.0, 2.5, 7.5)
+                    .build();
+
+            assertEquals(2, table.getColumns().size());
+            assertEquals(25.0, table.getColumns().get(0).getWidth(), 1e-9);
+            assertEquals(75.0, table.getColumns().get(1).getWidth(), 1e-9);
+        }
+
+        @Test
+        @DisplayName("columnsCm с шириной таблицы в см — обе настройки сосуществуют")
+        void columnsCm_withWidthCm_succeeds() {
+            TableContent table = new TableBuilder()
+                    .widthCm(10.0)
+                    .columnsCm(10.0, 4.0, 6.0)
+                    .build();
+
+            assertEquals(10.0, table.getSettings().getWidthCm());
+            assertEquals(40.0, table.getColumns().get(0).getWidth(), 1e-9);
+            assertEquals(60.0, table.getColumns().get(1).getWidth(), 1e-9);
+        }
+
+        @Test
+        @DisplayName("Сумма ширин не равна общей → IllegalArgumentException")
+        void columnsCm_sumMismatch_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().columnsCm(10.0, 2.0, 3.0),
+                    "Sum of column widths must equal the total table width");
+        }
+
+        @Test
+        @DisplayName("Нулевая или отрицательная ширина колонки → IllegalArgumentException")
+        void columnsCm_nonPositiveColumn_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().columnsCm(10.0, 0.0, 10.0),
+                    "Column width must be greater than 0");
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().columnsCm(10.0, -1.0, 11.0),
+                    "Column width must be greater than 0");
+        }
+
+        @Test
+        @DisplayName("totalWidthCm <= 0 → IllegalArgumentException")
+        void columnsCm_nonPositiveTotal_throwsIAE() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new TableBuilder().columnsCm(0.0, 10.0),
+                    "Total table width must be greater than 0");
+        }
+
+        @Test
+        @DisplayName("columnsCm + строка с двумя ячейками — build() успешен")
+        void columnsCm_withMatchingRow_succeeds() {
+            TableContent table = new TableBuilder()
+                    .add(rowWithCells(2))
+                    .columnsCm(16.0, 4.0, 12.0)
+                    .build();
+
+            assertEquals(2, table.getColumns().size());
+            assertEquals(2, table.getRows().get(0).getCells().size());
+        }
+    }
+
+    // =====================================================================
     // 5. Столбцы
     // =====================================================================
 
