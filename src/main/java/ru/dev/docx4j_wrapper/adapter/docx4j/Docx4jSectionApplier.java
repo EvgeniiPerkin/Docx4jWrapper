@@ -25,6 +25,7 @@ public final class Docx4jSectionApplier {
         this(new Docx4jPageLayoutApplier(), new Docx4jBorderApplier());
     }
 
+    @SuppressWarnings("deprecation")
     public Docx4jSectionApplier(
             PageLayoutApplier pageLayoutApplier,
             Docx4jBorderApplier borderApplier) {

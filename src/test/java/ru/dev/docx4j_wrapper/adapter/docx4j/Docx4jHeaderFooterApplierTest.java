@@ -53,8 +53,10 @@ class Docx4jHeaderFooterApplierTest {
     private Docx4jHeaderFooterApplier applier;
 
     @BeforeEach
-    void setUp() {
-        applier = new Docx4jHeaderFooterApplier();
+    void setUp() throws Exception {
+        DocumentContext context = DocumentFactory.create();
+        Docx4jDocumentWiring wiring = new Docx4jDocumentWiring(context, Set.of());
+        applier = new Docx4jHeaderFooterApplier(wiring.contentApplier());
     }
 
     // ---------------------------------------------------------------------

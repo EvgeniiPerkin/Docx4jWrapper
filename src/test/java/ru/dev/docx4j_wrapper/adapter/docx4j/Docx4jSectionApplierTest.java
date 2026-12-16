@@ -69,8 +69,10 @@ class Docx4jSectionApplierTest {
     private Docx4jSectionApplier applier;
 
     @BeforeEach
-    void setUp() {
-        applier = new Docx4jSectionApplier();
+    void setUp() throws Exception {
+        DocumentContext context = DocumentFactory.create();
+        Docx4jDocumentWiring wiring = new Docx4jDocumentWiring(context, Set.of());
+        applier = wiring.sectionApplier();
     }
 
     // ---------------------------------------------------------------------
