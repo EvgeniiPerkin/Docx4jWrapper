@@ -15,6 +15,7 @@ import org.docx4j.wml.RPr;
 import org.docx4j.wml.Text;
 
 import ru.dev.docx4j_wrapper.content.InlineImage;
+import ru.dev.docx4j_wrapper.content.PageNumberRun;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
 import ru.dev.docx4j_wrapper.content.TextRun;
@@ -84,6 +85,8 @@ public final class Docx4jParagraphApplier {
                 paragraph.getContent().add(applyTextRun(textRun));
             } else if (element instanceof InlineImage image) {
                 paragraph.getContent().add(applyInlineImage(image));
+            } else if (element instanceof PageNumberRun pageNumberRun) {
+                paragraph.getContent().add(applyPageNumberRun(pageNumberRun));
             }
         }
 
@@ -200,6 +203,20 @@ public final class Docx4jParagraphApplier {
         R run = factory.createR();
         run.getContent().add(factory.createRDrawing(drawing));
         return run;
+    }
+
+    /**
+     * Создаёт run с полем номера страницы ({@code PAGE}) через общий
+     * {@link Docx4jPageNumberFieldFactory}. Индивидуальное форматирование
+     * модели применяется к {@code w:rPr} run'а.
+     */
+    private R applyPageNumberRun(PageNumberRun pageNumberRun) {
+        RPr rPr = null;
+        if (pageNumberRun.getStyle() != null) {
+            rPr = factory.createRPr();
+            styleApplier.applyTextStyle(pageNumberRun.getStyle(), rPr);
+        }
+        return Docx4jPageNumberFieldFactory.createPageNumberRun(rPr);
     }
 
     private R applyTextRun(TextRun textRun) {

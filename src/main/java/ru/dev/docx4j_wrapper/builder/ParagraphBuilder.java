@@ -11,6 +11,7 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.content.InlineImage;
+import ru.dev.docx4j_wrapper.content.PageNumberRun;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
 import ru.dev.docx4j_wrapper.content.TextRun;
@@ -180,6 +181,26 @@ public final class ParagraphBuilder {
         }
 
         return addImage(data, widthEmu, heightEmu);
+    }
+
+    /**
+     * Добавляет в общую последовательность элементов поле номера страницы.
+     *
+     * <p>При применении создаётся поле {@code PAGE}: отображаемое значение
+     * вычисляется текстовым процессором для каждой страницы отдельно.</p>
+     */
+    public ParagraphBuilder addPageNumber() {
+        return addPageNumber(null);
+    }
+
+    /**
+     * Добавляет поле номера страницы с индивидуальным форматированием.
+     *
+     * @param style форматирование текста поля; {@code null} — «не задано»
+     */
+    public ParagraphBuilder addPageNumber(TextStyle style) {
+        elements.add(new PageNumberRun(style));
+        return this;
     }
 
     public ParagraphBuilder alignment(ParagraphAlignment alignment) {
