@@ -57,6 +57,20 @@ public final class Docx4jTableApplier {
             new Docx4jParagraphApplier(), this);
     }
 
+    /**
+     * Создаёт applier таблиц, в котором абзацы ячеек знают реестр
+     * стилей документа (тот же {@code paragraphApplier}, что и у
+     * внешних абзацев).
+     */
+    public Docx4jTableApplier(Docx4jParagraphApplier paragraphApplier) {
+        Objects.requireNonNull(
+            paragraphApplier,
+            "ParagraphApplier must not be null");
+        // Передаём this — вложенные таблицы обрабатывает этот же applier.
+        this.contentApplier = new Docx4jContentApplier(
+            paragraphApplier, this);
+    }
+
     public Docx4jTableApplier(Docx4jContentApplier contentApplier) {
         this.contentApplier = Objects.requireNonNull(
             contentApplier,
