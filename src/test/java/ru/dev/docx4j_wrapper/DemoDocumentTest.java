@@ -511,6 +511,11 @@ class DemoDocumentTest {
             "Секция 3 — формат A5, поля 3 см, зелёная двойная рамка страницы.",
             14, true));
 
+        // ===== Применение документа: валидация и регистрация стилей =====
+        // Без этого вызова styles.xml не содержит определённых стилей,
+        // и ссылки w:pStyle в абзацах пункта 4 игнорируются Word.
+        builder.apply();
+
         // ===== Сохранение =====
         Path docxFile = tempDir.resolve("demo.docx");
         try (FileOutputStream out = new FileOutputStream(docxFile.toFile())) {
