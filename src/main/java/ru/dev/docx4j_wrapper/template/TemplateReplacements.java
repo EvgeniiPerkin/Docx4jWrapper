@@ -2,6 +2,7 @@ package ru.dev.docx4j_wrapper.template;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.NoSuchElementException;
 import java.util.Map;
 import java.util.Objects;
 
@@ -15,7 +16,7 @@ import java.util.Objects;
  *
  * <p>Ограничения:</p>
  * <ul>
- *   <li>ключи — непустые строки, не содержащие {@code {{} или {@code }},
+ *   <li>ключи — непустые строки, не содержащие "{{" или "}}",
  *       иначе {@link IllegalArgumentException};</li>
  *   <li>значения — строки, пустая строка допустима;</li>
  *   <li>{@code null}-карта, {@code null}-ключи и {@code null}-значения
