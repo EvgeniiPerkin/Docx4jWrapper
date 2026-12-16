@@ -69,11 +69,10 @@ context.getWordPackage().save(new File("output.docx"));
 
 ```java
 ParagraphContent paragraph = new ParagraphBuilder()
-        .text("Жирный курсив", new TextStyle()
-                .bold(true).italic(true).fontSize(14).color("FF0000"))
+        .text("Жирный курсив", new TextStyleBuilder()
+                .bold(true).italic(true).fontSize(14).color("FF0000")
+                .build())
         .alignment(ParagraphAlignment.CENTER)
-        .indentation(...)
-        .spacing(...)
         .keepNext(true)
         .build();
 ```
@@ -135,38 +134,91 @@ PageNumberSettings pageNumberSettings = PageNumberBuilder.create()
 
 ### 5. Таблицы
 
+Ширины задаются **процентами** (сумма колонок = 100) либо **абсолютно в см**.
+Способы взаимоисключаются.
+
+#### 5.1 Проценты (классический способ)
+
 ```java
 new TableBuilder()
-        .width(100.0)                                  // ширина в %
+        .width(100.0)                                  // ширина таблицы, %
         .alignment(TableAlignment.CENTER)
         .borders(true)
-        .columnWidth(50.0)
+        .column(30.0)                                  // ширины колонок, %, сумма = 100
+        .column(70.0)
         .add(new TableRowBuilder()
-                .height(...)
+                .heightCm(0.8, RowHeightRule.AT_LEAST) // высота строки, см
                 .add(new TableCellBuilder()
-                        .text("Ячейка 1")
+                        .add(new ParagraphBuilder().text("Ячейка 1").build())
                         .backgroundColor("EEEEEE")
-                        .verticalMerge(CellVerticalMerge.RESTART)
                         .build())
                 .add(new TableCellBuilder()
-                        .text("Ячейка 2")
-                        .verticalMerge(CellVerticalMerge.CONTINUE)
+                        .add(new ParagraphBuilder().text("Ячейка 2").build())
                         .build())
                 .build())
         .build();
 ```
 
+#### 5.2 Абсолютные ширины в сантиметрах
+
+```java
+// Таблица шириной 12 см с колонками 4 + 4 + 4 см.
+// В документ уходит w:tblW type="dxa" и сетка w:gridCol в dxa.
+TableContent table = new TableBuilder()
+        .widthCm(12.0)
+        .columnsCm(12.0, 4.0, 4.0, 4.0)   // total, затем ширины колонок (сумма = total)
+        .borders(true)
+        .add(new TableRowBuilder()
+                .repeatHeader(true)        // заголовок повторять на новых страницах
+                .add(cell("№"))
+                .add(cell("Товар"))
+                .add(cell("Цена, руб"))
+                .build())
+        .add(new TableRowBuilder()
+                .heightCm(1.0, RowHeightRule.AT_LEAST)   // минимум 1 см, текст может вырастить строку
+                .add(cell("1")).add(cell("Ноутбук")).add(cell("75 000"))
+                .build())
+        .build();
+
+// Вспомогательный хелпер ячейки
+private static TableCellContent cell(String text) {
+    return new TableCellBuilder()
+            .add(new ParagraphBuilder().text(text).build())
+            .build();
+}
+```
+
+Высоты строк:
+
+```java
+.heightCm(1.0, RowHeightRule.AT_LEAST)  // минимум 1 см (567 twips); строка может вырасти
+.heightCm(2.0, RowHeightRule.EXACT)     // ровно 2 см независимо от содержимого
+.height(new RowHeight(BigInteger.valueOf(567), RowHeightRule.AUTO)) // twips напрямую
+```
+
+Правила:
+- `columnsCm(total, w1, w2, …)` — каждая ширина `> 0`, сумма обязана равняться
+  `total` (внутренний допуск 0.001 см); ошибки — `IllegalArgumentException`;
+- `width(%)` и `widthCm(см)` одновременно задать нельзя —
+  `IllegalStateException` в `build()`;
+- без `widthCm` поведение прежнее: `w:tblW type="pct"`, ширины колонок — проценты;
+- 1 см = 567 twips (конвертация через `Docx4jUnitConverter.cmToDxa`).
+
+Визуальный пример: `mvn test -Dtest=TableWidthVisualDemo` создаёт
+`target/test-docs/table-width-cm-demo.docx` с таблицами обоих способов
+и тремя вариантами высоты строк.
+
 ### 6. Изображения (inline и floating)
 
 ```java
-// Inline-изображение в абзаце
+// Inline-изображение в абзаце: размеры в EMU (914400 EMU = 1 дюйм)
 new ParagraphBuilder()
         .addText("Текст перед ")
-        .addImage(Files.readAllBytes(Path.of("logo.png")), 5, 5) // см × см
+        .addImage(Path.of("logo.png"), 914400L, 914400L) // 2,54 × 2,54 см
         .addText(" текст после")
         .build();
 
-// FLOATING-изображение (обтекание)
+// FLOATING-изображение (обтекание) — размеры можно задавать в см
 ImageContent floating = ImageContentBuilder.create()
         .data(Path.of("photo.png"))
         .widthCm(8).heightCm(6)
