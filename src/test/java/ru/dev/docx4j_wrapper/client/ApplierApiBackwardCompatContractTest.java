@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jContentApplier;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jHeaderFooterApplier;
+import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jSectionApplier;
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 
 /**
@@ -179,6 +180,62 @@ class ApplierApiBackwardCompatContractTest {
         assertEquals(4, creates.length,
                 "Ожидаются четыре перегрузки createInline "
                         + "(без id, с id, с id+targetPart и делегат)");
+    }
+
+    // -----------------------------------------------------------------
+    // -----------------------------------------------------------------
+    // Docx4jSectionApplier
+    // -----------------------------------------------------------------
+
+    @Test
+    @DisplayName("Docx4jSectionApplier: прежние конструкторы и методы на месте")
+    void sectionApplier_legacyApi_present() {
+        // Legacy no-arg конструктор (deprecated, но сохранён).
+        assertConstructorExists(Docx4jSectionApplier.class);
+
+        assertConstructorExists(Docx4jSectionApplier.class,
+                ru.dev.docx4j_wrapper.adapter.docx4j.PageLayoutApplier.class,
+                ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jBorderApplier.class);
+
+        // Новая перегрузка с Docx4jContentApplier — только добавление.
+        assertConstructorExists(Docx4jSectionApplier.class,
+                ru.dev.docx4j_wrapper.adapter.docx4j.PageLayoutApplier.class,
+                ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jBorderApplier.class,
+                Docx4jContentApplier.class);
+
+        assertMethodExists(Docx4jSectionApplier.class, "applyFirstSection",
+                ru.dev.docx4j_wrapper.settings.SectionSettings.class,
+                ru.dev.docx4j_wrapper.core.DocumentContext.class);
+        assertMethodExists(Docx4jSectionApplier.class, "addSection",
+                ru.dev.docx4j_wrapper.settings.SectionSettings.class,
+                ru.dev.docx4j_wrapper.core.DocumentContext.class);
+    }
+
+    // -----------------------------------------------------------------
+    // DocumentBuilder
+    // -----------------------------------------------------------------
+
+    @Test
+    @DisplayName("DocumentBuilder: прежние публичные API сохранены")
+    void documentBuilder_publicApi_present() {
+        Class<?> builder = ru.dev.docx4j_wrapper.builder.DocumentBuilder.class;
+
+        assertConstructorExists(builder,
+                ru.dev.docx4j_wrapper.core.DocumentContext.class);
+        // Новая перегрузка с sectionApplier — только добавление.
+        assertConstructorExists(builder,
+                ru.dev.docx4j_wrapper.core.DocumentContext.class,
+                Docx4jSectionApplier.class);
+
+        assertMethodExists(builder, "content");
+        assertMethodExists(builder, "section");
+        assertMethodExists(builder, "getContext");
+        assertMethodExists(builder, "getSections");
+        assertMethodExists(builder, "addStyle",
+                ru.dev.docx4j_wrapper.settings.ParagraphStyle.class);
+        assertMethodExists(builder, "getStyles");
+        assertMethodExists(builder, "validateStyles");
+        assertMethodExists(builder, "apply");
     }
 
     // -----------------------------------------------------------------
