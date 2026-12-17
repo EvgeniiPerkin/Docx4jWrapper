@@ -5,11 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.FileOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
+
+import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTextReplacer;
 import ru.dev.docx4j_wrapper.builder.DocumentBuilder;
 import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
 import ru.dev.docx4j_wrapper.builder.TextStyleBuilder;
@@ -19,6 +20,8 @@ import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.SpecialCharacter;
 import ru.dev.docx4j_wrapper.settings.enums.TextVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.UnderlineType;
+import ru.dev.docx4j_wrapper.template.FormattedValue;
+import ru.dev.docx4j_wrapper.template.TemplateReplacements;
 
 /**
  * Витрина всего нового функционала (этапы 1–4): символьное
@@ -119,7 +122,35 @@ class RichTextShowcaseTest {
                         + " снова жирный{/b}")
                 .build());
 
+        // Плейсхолдеры: два форматированных значения и одна простая
+        // замена (этап 3)
+        builder.content().add(new ParagraphBuilder()
+                .text("5. Плейсхолдер: договор № ")
+                .text("{{contract}}")
+                .text(" от ")
+                .text("{{date}}")
+                .text(", покупатель — ")
+                .text("{{customer}}")
+                .build());
+
         builder.apply();
+
+        int replacements = new Docx4jTextReplacer(
+                context.getWordPackage(),
+                TemplateReplacements.ofFormatted(new java.util.LinkedHashMap<String,
+                        FormattedValue>() {{
+                    put("contract", new FormattedValue("125-А",
+                            new TextStyleBuilder().fontSize(12)
+                                    .bold().build()));
+                    // Простая замена без стиля
+                    put("date", new FormattedValue("17.12.2026", null));
+                    put("customer", new FormattedValue("Иванов И.И.",
+                            new TextStyleBuilder().fontSize(12)
+                                    .color("0070C0").italic().build()));
+                }}))
+                .replace();
+        assertTrue(replacements == 3,
+                "Ожидалось 3 замены, выполнено: " + replacements);
 
         // Сохранение в target/test-docs
         Path targetDir = Path.of("target", "test-docs");
