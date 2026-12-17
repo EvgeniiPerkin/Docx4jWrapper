@@ -15,6 +15,7 @@ import ru.dev.docx4j_wrapper.content.PageNumberRun;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
 import ru.dev.docx4j_wrapper.content.TextRun;
+import ru.dev.docx4j_wrapper.content.markup.TextMarkupParser;
 import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
@@ -128,6 +129,29 @@ public final class ParagraphBuilder {
     public ParagraphBuilder addSpecialCharacter(SpecialCharacter character) {
         Objects.requireNonNull(character, "SpecialCharacter must not be null");
         return addUnicode(character.getCodePoint());
+    }
+
+    /**
+     * Добавляет текстовые фрагменты с декларативной разметкой.
+     *
+     * <p>Строка с разметкой разбирается {@link TextMarkupParser} и
+     * добавляется в общую последовательность элементов абзаца как
+     * отдельные {@link TextRun} (без объединения соседних фрагментов).
+     * Поведение {@link #text(String)} и {@link #addText(String)} не
+     * затрагивается.</p>
+     *
+     * <p>Пример: {@code "Обычный {+b}жирный{/b} текст"} — три фрагмента.
+     * Синонимы разметки см. в Javadoc {@link TextMarkupParser}.</p>
+     *
+     * @param markup строка с разметкой; {@code null} — ошибка
+     * @throws IllegalArgumentException при ошибках разметки (см.
+     *         {@link TextMarkupParser#parse(String)})
+     */
+    public ParagraphBuilder textMarkup(String markup) {
+        for (TextRun run : new TextMarkupParser().parse(markup)) {
+            text(run.getText(), run.getStyle());
+        }
+        return this;
     }
 
     /**
