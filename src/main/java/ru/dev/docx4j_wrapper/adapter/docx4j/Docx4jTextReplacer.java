@@ -1,13 +1,22 @@
 package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import jakarta.xml.bind.JAXBElement;
 
+import org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingShape.CTWordprocessingShape;
+import org.docx4j.dml.wordprocessingDrawing.Anchor;
+import org.docx4j.dml.wordprocessingDrawing.Inline;
 import org.docx4j.jaxb.Context;
+import org.docx4j.mce.AlternateContent;
+import org.docx4j.wml.CTTxbxContent;
 import org.docx4j.wml.ObjectFactory;
+import org.docx4j.wml.Pict;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart;
@@ -50,7 +59,14 @@ import ru.dev.docx4j_wrapper.template.TemplateReplacements;
  *       и SDT-контейнеры ({@code w:sdt}: inline-{@code SdtRun} и
  *       блочный {@code SdtBlock}) — обходятся рекурсивно; сам
  *       контейнер, его {@code sdtPr}/{@code id}/{@code tag}/{@code alias}
- *       и {@code w:instr} не изменяются.</li>
+ *       и {@code w:instr} не изменяются;</li>
+ *   <li>текстовые блоки ({@code w:txbxContent}): содержимое DrawingML
+ *       ({@code w:drawing}: {@code Inline}/{@code Anchor} →
+ *       {@code WordprocessingShape} → {@code Txbx} → {@code TxbxContent})
+ *       и VML ({@code w:pict} → {@code v:textbox} → {@code TxbxContent});
+ *       {@code mc:AlternateContent} обходится как контейнер ветвей
+ *       ({@code Choice}/{@code Fallback}); сами контейнеры не
+ *       изменяются и не пересоздаются.</li>
  * </ul>
  *
  * <p>Каждый абзац ({@code w:p}) обрабатывается независимо: текст его
@@ -149,6 +165,7 @@ public final class Docx4jTextReplacer {
             Object unwrapped = unwrap(element);
             if (unwrapped instanceof P paragraph) {
                 count += replaceParagraph(paragraph);
+                count += replaceTextBoxes(paragraph);
             } else if (unwrapped instanceof Tbl table) {
                 count += replaceTable(table);
             } else if (unwrapped instanceof SdtBlock sdtBlock) {
@@ -194,6 +211,100 @@ public final class Docx4jTextReplacer {
             return 0;
         }
         return replaceParagraphs(new ArrayList<>(raw));
+    }
+
+    /**
+     * Обрабатывает текстовые блоки ({@code w:txbxContent}), найденные
+     * внутри абзаца, через существующий {@link #replaceParagraphs}.
+     *</p>
+     *
+     * <p>Поддерживаются два реальных пути размещения:
+     * DrawingML ({@code w:drawing}: {@link Inline} и {@link Anchor} →
+     * {@code GraphicData} → {@code WordprocessingShape} →
+     * {@code Txbx} → {@code TxbxContent}) и VML ({@code w:pict} →
+     * {@link Pict} → {@code v:textbox} → {@code TxbxContent}).
+     * {@link AlternateContent} обходится как контейнер ветвей
+     * ({@code Choice}/{@code Fallback}) и сам не изменяется.
+     *</p>
+     *
+     * <p>Контракт: контейнеры не пересоздаются и не копируются,
+     * каждый найденный {@code w:txbxContent} обрабатывается не более
+     * одного раза, замены пишутся в исходный список абзацев блока —
+     * плейсхолдер не пересекает границу текстового блока.
+     *</p>
+     */
+    private int replaceTextBoxes(P paragraph) {
+        int count = 0;
+        Set<CTTxbxContent> found =
+                Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Object child : paragraph.getContent()) {
+            collectTxbxContents(child, found);
+        }
+        for (CTTxbxContent txbx : found) {
+            count += replaceParagraphs(txbx.getContent());
+        }
+        return count;
+    }
+
+    /**
+     * Рекурсивно собирает {@code w:txbxContent} из известных контейнеров
+     * (DrawingML, VML, {@code AlternateContent}). Каждый объект
+     * добавляется в {@code found} не более одного раза; содержимое
+     * контейнеров не читается и не копируется сверх обхода.
+     */
+    private void collectTxbxContents(Object element, Set<CTTxbxContent> found) {
+        Object unwrapped = unwrap(element);
+        if (unwrapped instanceof CTTxbxContent txbx) {
+            found.add(txbx);
+        } else if (unwrapped instanceof R run) {
+            for (Object child : run.getContent()) {
+                collectTxbxContents(child, found);
+            }
+        } else if (unwrapped instanceof org.docx4j.wml.Drawing drawing) {
+            for (Object child : drawing.getAnchorOrInline()) {
+                collectTxbxContents(child, found);
+            }
+        } else if (unwrapped instanceof Inline inline) {
+            collectFromGraphic(inline.getGraphic(), found);
+        } else if (unwrapped instanceof Anchor anchor) {
+            collectFromGraphic(anchor.getGraphic(), found);
+        } else if (unwrapped instanceof Pict pict) {
+            for (Object child : pict.getAnyAndAny()) {
+                collectTxbxContents(child, found);
+            }
+        } else if (unwrapped instanceof org.docx4j.vml.CTShape shape) {
+            for (Object child : shape.getPathOrFormulasOrHandles()) {
+                collectTxbxContents(child, found);
+            }
+        } else if (unwrapped instanceof org.docx4j.vml.CTTextbox textbox
+                && textbox.getTxbxContent() != null) {
+            found.add(textbox.getTxbxContent());
+        } else if (unwrapped instanceof AlternateContent ac) {
+            for (AlternateContent.Choice choice : ac.getChoice()) {
+                for (Object child : choice.getAny()) {
+                    collectTxbxContents(child, found);
+                }
+            }
+            if (ac.getFallback() != null) {
+                for (Object child : ac.getFallback().getAny()) {
+                    collectTxbxContents(child, found);
+                }
+            }
+        } else if (unwrapped instanceof org.docx4j.dml.GraphicData data) {
+            CTWordprocessingShape wsp = data.getWordprocessingShape();
+            if (wsp != null && wsp.getTxbx() != null
+                    && wsp.getTxbx().getTxbxContent() != null) {
+                found.add(wsp.getTxbx().getTxbxContent());
+            }
+        }
+    }
+
+    /** Извлекает {@code w:txbxContent} из {@code a:graphic} (DrawingML). */
+    private void collectFromGraphic(
+            org.docx4j.dml.Graphic graphic, Set<CTTxbxContent> found) {
+        if (graphic != null && graphic.getGraphicData() != null) {
+            collectTxbxContents(graphic.getGraphicData(), found);
+        }
     }
 
     /**
