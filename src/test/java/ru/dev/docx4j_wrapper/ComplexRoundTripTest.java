@@ -306,7 +306,8 @@ class ComplexRoundTripTest {
         // Внешняя ссылка на Google сохраняет Target/TargetMode
         boolean googleLink = false;
         for (org.docx4j.relationships.Relationship r :
-                reloaded.getMainDocumentPart().getRelationshipsPart().getRelationships().values()) {
+                reloaded.getMainDocumentPart().getRelationshipsPart()
+                        .getRelationships().getRelationship()) {
             if ("https://www.google.com".equals(r.getTarget())
                     && "External".equals(r.getTargetMode())) {
                 googleLink = true;
