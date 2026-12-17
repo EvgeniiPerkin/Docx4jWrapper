@@ -3,6 +3,7 @@ package ru.dev.docx4j_wrapper.builder;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.content.InlineImage;
+import ru.dev.docx4j_wrapper.content.HyperlinkContent;
 import ru.dev.docx4j_wrapper.content.PageNumberRun;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
@@ -262,6 +264,38 @@ public final class ParagraphBuilder {
      */
     public ParagraphBuilder addPageNumber(TextStyle style) {
         elements.add(new PageNumberRun(style));
+        return this;
+    }
+
+    /**
+     * Добавляет гиперссылку на внешний сайт без индивидуального
+     * форматирования.
+     *
+     * @param text отображаемый текст ссылки; пустая строка допустима
+     * @param uri  абсолютный http/https-адрес
+     */
+    public ParagraphBuilder hyperlink(String text, URI uri) {
+        return hyperlink(text, uri, null);
+    }
+
+    /**
+     * Добавляет гиперссылку на внешний сайт с индивидуальным
+     * форматированием.
+     *
+     * <p>Ссылка добавляется в общую последовательность элементов
+     * абзаца: порядок относительно {@link #text(String)},
+     * {@link #addImage(InlineImage)} и других элементов сохраняется.</p>
+     *
+     * @param text  отображаемый текст ссылки; пустая строка допустима
+     * @param uri   абсолютный http/https-адрес
+     * @param style форматирование текста ссылки; {@code null} — «не задано»
+     * @throws IllegalArgumentException если {@code uri} некорректен
+     *         (см. {@link HyperlinkContent})
+     */
+    public ParagraphBuilder hyperlink(
+            String text, URI uri, TextStyle style) {
+
+        elements.add(new HyperlinkContent(text, uri, style));
         return this;
     }
 
