@@ -5,6 +5,12 @@ import java.util.Objects;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 
+/**
+ * Неизменяемый контейнер документа {@code WordprocessingMLPackage}.
+ *
+ * <p>Создаётся только через {@link DocumentFactory}. Даёт доступ к
+ * {@code WordprocessingMLPackage} и {@code MainDocumentPart} документа.</p>
+ */
 public final class DocumentContext {
     
     private final WordprocessingMLPackage wordPackage;
