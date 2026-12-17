@@ -20,6 +20,7 @@ import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.SpecialCharacter;
 
 /*
     Пример использования:
@@ -90,6 +91,43 @@ public final class ParagraphBuilder {
      */
     public ParagraphBuilder addText(String text, TextStyle style) {
         return text(text, style);
+    }
+
+    /**
+     * Добавляет символ с указанным Unicode code point.
+     *
+     * <p>Символ добавляется отдельным {@link TextRun} без индивидуального
+     * форматирования. Корректно работает с символами вне BMP (например,
+     * U+1F600): строка создаётся через {@link Character#toChars(int)},
+     * приведение к {@code char} не используется.</p>
+     *
+     * @throws IllegalArgumentException если {@code codePoint} некорректен:
+     *         вне диапазона 0–0x10FFFF или попадает на суррогатную зону
+     *         U+D800–U+DFFF
+     */
+    public ParagraphBuilder addUnicode(int codePoint) {
+        if (!Character.isValidCodePoint(codePoint)
+                || Character.isSurrogate((char) codePoint)) {
+            throw new IllegalArgumentException(
+                    "Invalid code point: 0x"
+                            + Integer.toHexString(codePoint)
+                            + " (surrogates U+D800–U+DFFF are not allowed)");
+        }
+
+        return text(new String(Character.toChars(codePoint)));
+    }
+
+    /**
+     * Добавляет специальный символ Word (тире, неразрывный пробел и т.п.).
+     *
+     * <p>Делегирует в {@link #addUnicode(int)} — единый путь добавления
+     * Unicode-символов с общей проверкой входных данных.</p>
+     *
+     * @param character специальный символ; {@code null} — ошибка
+     */
+    public ParagraphBuilder addSpecialCharacter(SpecialCharacter character) {
+        Objects.requireNonNull(character, "SpecialCharacter must not be null");
+        return addUnicode(character.getCodePoint());
     }
 
     /**
