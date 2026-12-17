@@ -27,6 +27,11 @@ import org.docx4j.wml.SectPr;
 import org.docx4j.wml.SectPr.PgMar;
 import org.docx4j.wml.SectPr.PgSz;
 
+/**
+ * Применяет {@link PageSettings} к {@code SectPr}: размер и ориентация
+ * страницы, поля, буквица, отступы колонтитулов, флаги разных страниц,
+ * рамка и вертикальное выравнивание.
+ */
 public class Docx4jPageLayoutApplier implements PageLayoutApplier {
     
     public Docx4jPageLayoutApplier() { }

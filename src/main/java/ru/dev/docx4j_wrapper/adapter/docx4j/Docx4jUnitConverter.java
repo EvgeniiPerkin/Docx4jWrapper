@@ -1,5 +1,11 @@
 package ru.dev.docx4j_wrapper.adapter.docx4j;
 
+/**
+ * Статические конвертеры единиц измерения (см, мм, дюймы, pt ↔ twips/dxa).
+ *
+ * <p>Единственная точка конвертаций: магические числа мимо конвертера
+ * не писать.</p>
+ */
 public final class Docx4jUnitConverter {
     
     private Docx4jUnitConverter() { }

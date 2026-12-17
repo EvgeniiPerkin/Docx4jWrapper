@@ -14,6 +14,10 @@ import ru.dev.docx4j_wrapper.settings.PageNumberSettings;
 import ru.dev.docx4j_wrapper.settings.SectionSettings;
 import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
 
+/**
+ * Применяет {@link SectionSettings} к {@code w:sectPr}: первая секция
+ * ({@code applyFirstSection}) и добавление последующих ({@code addSection}).
+ */
 public final class Docx4jSectionApplier {
 
     private final PageLayoutApplier pageLayoutApplier;

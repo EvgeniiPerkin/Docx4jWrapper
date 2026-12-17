@@ -46,6 +46,13 @@ import org.docx4j.wml.TcMar;
 import org.docx4j.wml.TcPr;
 import org.docx4j.wml.TcPrInner;
 
+/**
+ * Применяет таблицу модели ({@code TableContent}) к wml ({@code w:tbl}).
+ *
+ * <p>Границы, ширины, объединения, высота строки, отступы ячеек,
+ * заливки. Передаёт {@code this} в {@link Docx4jContentApplier} для
+ * вложенных таблиц (иначе бесконечная рекурсия).</p>
+ */
 public final class Docx4jTableApplier {
 
     private final Docx4jContentApplier contentApplier;

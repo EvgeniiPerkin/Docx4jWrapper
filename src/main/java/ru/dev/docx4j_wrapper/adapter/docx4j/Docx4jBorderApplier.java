@@ -17,6 +17,9 @@ import ru.dev.docx4j_wrapper.settings.BorderSettings;
 import ru.dev.docx4j_wrapper.settings.enums.BorderDisplay;
 import ru.dev.docx4j_wrapper.settings.enums.BorderStyle;
 
+/**
+ * Применяет {@link BorderSettings} к рамке страницы ({@code w:pgBorders}).
+ */
 public class Docx4jBorderApplier {
     public Docx4jBorderApplier() {
     }

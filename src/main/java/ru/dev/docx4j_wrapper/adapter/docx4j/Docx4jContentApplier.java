@@ -13,6 +13,12 @@ Object временный вариант, который не рекоменду
 Лучше сначала определить типы блоков и механизм добавления, 
 а затем выбрать строгую типизацию.
 */
+/**
+ * Диспетчер: блок содержимого модели → wml-объект ({@code P}, {@code Tbl}).
+ *
+ * <p>Один экземпляр на {@code DocumentContext}: общие фабрики изображений
+ * и гиперссылок, applier'ы абзацев и таблиц.</p>
+ */
 public final class Docx4jContentApplier {
     
     private final Docx4jParagraphApplier paragraphApplier;
