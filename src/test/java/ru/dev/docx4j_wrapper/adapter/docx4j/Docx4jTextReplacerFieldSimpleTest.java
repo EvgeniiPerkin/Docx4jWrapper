@@ -18,10 +18,8 @@ import org.docx4j.wml.CTSimpleField;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.P;
 import org.docx4j.wml.R;
-import org.docx4j.wml.RPr;
 import org.docx4j.wml.Text;
 
-import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTextReplacer;
 import ru.dev.docx4j_wrapper.builder.TextStyleBuilder;
 import ru.dev.docx4j_wrapper.template.FormattedValue;
 import ru.dev.docx4j_wrapper.template.TemplateReplacements;

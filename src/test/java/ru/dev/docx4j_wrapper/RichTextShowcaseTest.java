@@ -8,8 +8,6 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.util.Map;
-
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jTextReplacer;
 import ru.dev.docx4j_wrapper.builder.DocumentBuilder;
 import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
