@@ -118,6 +118,12 @@ final class Docx4jHyperlinkFactory {
         relationship.setTargetMode(TARGET_MODE_EXTERNAL);
         // id=null → RelationshipsPart назначит уникальный id.
 
+        if (targetPart.getPackage() == null) {
+            // Часть колонтитула может быть ещё не привязана к пакету;
+            // для создания её relationshipsPart пакет нужен.
+            targetPart.setPackage(context.getWordPackage());
+        }
+
         try {
             targetPart.getRelationshipsPart().addRelationship(relationship);
         } catch (InvalidOperationException e) {
