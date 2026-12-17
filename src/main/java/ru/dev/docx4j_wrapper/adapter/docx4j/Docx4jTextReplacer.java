@@ -12,6 +12,7 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.wml.CTSimpleField;
 import org.docx4j.wml.FldChar;
 import org.docx4j.wml.P;
 import org.docx4j.wml.R;
@@ -323,13 +324,20 @@ public final class Docx4jTextReplacer {
                     current = new ArrayList<>();
                 }
                 List<TextRun> linkRuns = new ArrayList<>();
-                for (Object child : hyperlink.getContent()) {
-                    if (unwrap(child) instanceof R run) {
-                        addIfText(run, hyperlink.getContent(), linkRuns);
-                    }
-                }
+                collectContainer(hyperlink.getContent(), hyperlink.getContent(), linkRuns);
                 if (!linkRuns.isEmpty()) {
                     segments.add(linkRuns);
+                }
+            } else if (unwrapped instanceof CTSimpleField field) {
+                // Сегмент текста абзаца заканчивается на границе поля
+                if (!current.isEmpty()) {
+                    segments.add(current);
+                    current = new ArrayList<>();
+                }
+                List<TextRun> fieldRuns = new ArrayList<>();
+                collectContainer(field.getContent(), field.getContent(), fieldRuns);
+                if (!fieldRuns.isEmpty()) {
+                    segments.add(fieldRuns);
                 }
             }
         }
@@ -337,6 +345,31 @@ public final class Docx4jTextReplacer {
             segments.add(current);
         }
         return segments;
+    }
+
+    /**
+     * Рекурсивно собирает run'ы из содержимого контейнера (гиперссылка,
+     * {@code w:fldSimple}) в один сегмент. Вложенные контейнеры
+     * (в т.ч. другой {@code w:fldSimple}) обходятся; их run'ы попадают
+     * в тот же сегмент, что и внешний контейнер, — так плейсхолдер
+     * не пересекает границу корневого контейнера.
+     *
+     * @param content содержимое обходемого контейнера
+     * @param parent список, в который вставляются run'ы при стилизованной замене
+     * @param runs accumulating-список сегмента
+     */
+    private void collectContainer(
+            List<Object> content, List<Object> parent, List<TextRun> runs) {
+        for (Object element : content) {
+            Object unwrapped = unwrap(element);
+            if (unwrapped instanceof R run) {
+                addIfText(run, parent, runs);
+            } else if (unwrapped instanceof P.Hyperlink hyperlink) {
+                collectContainer(hyperlink.getContent(), hyperlink.getContent(), runs);
+            } else if (unwrapped instanceof CTSimpleField field) {
+                collectContainer(field.getContent(), field.getContent(), runs);
+            }
+        }
     }
 
     /** Добавляет run в сегмент, если он содержит текст и не является полем. */
