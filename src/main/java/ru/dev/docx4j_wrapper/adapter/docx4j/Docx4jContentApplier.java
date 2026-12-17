@@ -62,13 +62,18 @@ public final class Docx4jContentApplier {
         // включая изображения внутри абзацев.
         Docx4jInlineImageFactory imageFactory =
                 new Docx4jInlineImageFactory(context);
+        Docx4jStyleApplier styleApplier = new Docx4jStyleApplier();
+        Docx4jHyperlinkFactory hyperlinkFactory =
+                new Docx4jHyperlinkFactory(context, styleApplier);
         this.paragraphApplier = new Docx4jParagraphApplier(
-                numberingApplier, registeredStyleIds, imageFactory);
+                numberingApplier, registeredStyleIds, imageFactory,
+                hyperlinkFactory);
         // Таблицы применяем абзацами, которые тоже знают реестр стилей,
         // иначе абзац в ячейке со ссылкой на стиль падает с ошибкой.
         this.tableApplier = new Docx4jTableApplier(
                 new Docx4jParagraphApplier(
-                        numberingApplier, registeredStyleIds, imageFactory));
+                        numberingApplier, registeredStyleIds, imageFactory,
+                        hyperlinkFactory));
         this.imageApplier = new Docx4jImageApplier(imageFactory);
     }
 

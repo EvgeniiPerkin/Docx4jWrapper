@@ -31,9 +31,14 @@ public final class Docx4jDocumentWiring {
         Docx4jInlineImageFactory imageFactory =
                 new Docx4jInlineImageFactory(context);
 
+        Docx4jStyleApplier styleApplier = new Docx4jStyleApplier();
+        Docx4jHyperlinkFactory hyperlinkFactory =
+                new Docx4jHyperlinkFactory(context, styleApplier);
+
         Docx4jParagraphApplier paragraphApplier =
                 new Docx4jParagraphApplier(
-                        numberingApplier, registeredStyleIds, imageFactory);
+                        numberingApplier, registeredStyleIds, imageFactory,
+                        hyperlinkFactory);
         Docx4jTableApplier tableApplier =
                 new Docx4jTableApplier(paragraphApplier);
 

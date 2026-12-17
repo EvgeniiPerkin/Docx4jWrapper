@@ -14,6 +14,7 @@ import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.Text;
 
+import ru.dev.docx4j_wrapper.content.HyperlinkContent;
 import ru.dev.docx4j_wrapper.content.InlineImage;
 import ru.dev.docx4j_wrapper.content.PageNumberRun;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
@@ -45,6 +46,12 @@ public final class Docx4jParagraphApplier {
      */
     private final Docx4jInlineImageFactory imageFactory;
 
+    /**
+     * Фабрика внешних гиперссылок; {@code null}, если applier создан
+     * без контекста документа.
+     */
+    private final Docx4jHyperlinkFactory hyperlinkFactory;
+
     public Docx4jParagraphApplier() {
         this(null, null);
     }
@@ -64,11 +71,20 @@ public final class Docx4jParagraphApplier {
             Docx4jNumberingApplier numberingApplier,
             java.util.Set<String> registeredStyleIds,
             Docx4jInlineImageFactory imageFactory) {
+        this(numberingApplier, registeredStyleIds, imageFactory, null);
+    }
+
+    Docx4jParagraphApplier(
+            Docx4jNumberingApplier numberingApplier,
+            java.util.Set<String> registeredStyleIds,
+            Docx4jInlineImageFactory imageFactory,
+            Docx4jHyperlinkFactory hyperlinkFactory) {
         this.factory = Context.getWmlObjectFactory();
         this.numberingApplier = numberingApplier;
         this.styleApplier = new Docx4jStyleApplier();
         this.registeredStyleIds = registeredStyleIds;
         this.imageFactory = imageFactory;
+        this.hyperlinkFactory = hyperlinkFactory;
     }
 
     /**
@@ -94,6 +110,7 @@ public final class Docx4jParagraphApplier {
         this.styleApplier = new Docx4jStyleApplier();
         this.registeredStyleIds = registeredStyleIds;
         this.imageFactory = null;
+        this.hyperlinkFactory = null;
     }
 
     public P apply(ParagraphContent content) {
@@ -118,6 +135,9 @@ public final class Docx4jParagraphApplier {
                 paragraph.getContent().add(applyInlineImage(image, targetPart));
             } else if (element instanceof PageNumberRun pageNumberRun) {
                 paragraph.getContent().add(applyPageNumberRun(pageNumberRun));
+            } else if (element instanceof HyperlinkContent hyperlink) {
+                paragraph.getContent().add(
+                        applyHyperlink(hyperlink, targetPart));
             }
         }
 
@@ -243,6 +263,24 @@ public final class Docx4jParagraphApplier {
      * {@link Docx4jPageNumberFieldFactory}. Индивидуальное форматирование
      * модели применяется к {@code w:rPr} run'а.
      */
+    /**
+     * Создаёт {@code w:hyperlink} с внешним relationship через
+     * {@link Docx4jHyperlinkFactory}. Relationship регистрируется в
+     * части-владельце абзаца ({@code targetPart} или MainDocumentPart).
+     *
+     * @throws IllegalStateException если applier создан без контекста
+     *         документа (фабрика отсутствует)
+     */
+    private P.Hyperlink applyHyperlink(HyperlinkContent hyperlink,
+            org.docx4j.openpackaging.parts.Part targetPart) {
+        if (hyperlinkFactory == null) {
+            throw new IllegalStateException(
+                    "HyperlinkContent requires Docx4jParagraphApplier "
+                    + "created with DocumentContext");
+        }
+        return hyperlinkFactory.createHyperlink(hyperlink, targetPart);
+    }
+
     private R applyPageNumberRun(PageNumberRun pageNumberRun) {
         RPr rPr = null;
         if (pageNumberRun.getStyle() != null) {
