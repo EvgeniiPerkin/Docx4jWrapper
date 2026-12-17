@@ -14,6 +14,8 @@ import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.wml.CTSimpleField;
 import org.docx4j.wml.FldChar;
+import org.docx4j.wml.SdtBlock;
+import org.docx4j.wml.SdtRun;
 import org.docx4j.wml.P;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
@@ -33,7 +35,12 @@ import ru.dev.docx4j_wrapper.template.TemplateReplacements;
  * <ul>
  *   <li>основной документ (body) — абзацы и таблицы (рекурсивно,
  *       включая вложенные таблицы);</li>
- *   <li>все {@link HeaderPart} и {@link FooterPart} пакета.</li>
+ *   <li>все {@link HeaderPart} и {@link FooterPart} пакета;</li>
+ *   <li>гиперссылки ({@code w:hyperlink}), простые поля ({@code w:fldSimple})
+ *       и SDT-контейнеры ({@code w:sdt}: inline-{@code SdtRun} и
+ *       блочный {@code SdtBlock}) — обходятся рекурсивно; сам
+ *       контейнер, его {@code sdtPr}/{@code id}/{@code tag}/{@code alias}
+ *       и {@code w:instr} не изменяются.</li>
  * </ul>
  *
  * <p>Каждый абзац ({@code w:p}) обрабатывается независимо: текст его
@@ -54,8 +61,9 @@ import ru.dev.docx4j_wrapper.template.TemplateReplacements;
  *       исключаются из склейки; обычный текст {@code w:t} со словом
  *       PAGE и т.п. не совпадает с паттерном {@code {{key}}} и не
  *       изменяется;</li>
- *   <li>run'ы внутри {@code w:fldSimple} — не являются прямыми
- *       детьми абзаца;</li>
+ *   <li>run'ы внутри {@code w:fldSimple} и {@code w:sdt} — не являются
+ *       прямыми детьми абзаца; плейсхолдер не пересекает границу
+ *       такого контейнера;</li>
  *   <li>комментарии, сноски и прочие части — не обходятся.</li>
  * </ul>
  *
@@ -123,6 +131,8 @@ public final class Docx4jTextReplacer {
                 count += replaceParagraph(paragraph);
             } else if (unwrapped instanceof Tbl table) {
                 count += replaceTable(table);
+            } else if (unwrapped instanceof SdtBlock sdtBlock) {
+                count += replaceSdtBlock(sdtBlock);
             }
         }
         return count;
@@ -141,6 +151,29 @@ public final class Docx4jTextReplacer {
             }
         }
         return count;
+    }
+
+    /**
+     * Рекурсивный обход {@code w:sdt} блочного уровня: абзацы, таблицы
+     * и вложенные SDT внутри {@code sdtContent}. Сам контейнер,
+     * {@code sdtPr} и метаданные не изменяются.
+     */
+    private int replaceSdtBlock(SdtBlock sdtBlock) {
+        Object sdtContent = sdtBlock.getSdtContent();
+        if (sdtContent == null) {
+            return 0;
+        }
+        Object value = sdtContent instanceof jakarta.xml.bind.JAXBElement<?> j
+                ? j.getValue() : sdtContent;
+        List<?> raw;
+        if (value instanceof org.docx4j.wml.SdtContentBlock block) {
+            raw = block.getContent();
+        } else if (value instanceof java.util.List<?> l) {
+            raw = l;
+        } else {
+            return 0;
+        }
+        return replaceParagraphs(new ArrayList<>(raw));
     }
 
     /**
@@ -339,6 +372,23 @@ public final class Docx4jTextReplacer {
                 if (!fieldRuns.isEmpty()) {
                     segments.add(fieldRuns);
                 }
+            } else if (unwrapped instanceof SdtRun sdtRun
+                    && sdtRun.getSdtContent() != null) {
+                // Сегмент текста абзаца заканчивается на границе SDT;
+                // parent'ом run'ов служит список sdtContent —
+                // вставка идёт внутрь sdtContent, а не в абзац
+                if (!current.isEmpty()) {
+                    segments.add(current);
+                    current = new ArrayList<>();
+                }
+                List<TextRun> sdtRuns = new ArrayList<>();
+                collectContainer(
+                        sdtRun.getSdtContent().getContent(),
+                        sdtRun.getSdtContent().getContent(),
+                        sdtRuns);
+                if (!sdtRuns.isEmpty()) {
+                    segments.add(sdtRuns);
+                }
             }
         }
         if (!current.isEmpty()) {
@@ -368,6 +418,12 @@ public final class Docx4jTextReplacer {
                 collectContainer(hyperlink.getContent(), hyperlink.getContent(), runs);
             } else if (unwrapped instanceof CTSimpleField field) {
                 collectContainer(field.getContent(), field.getContent(), runs);
+            } else if (unwrapped instanceof SdtRun sdtRun
+                    && sdtRun.getSdtContent() != null) {
+                collectContainer(
+                        sdtRun.getSdtContent().getContent(),
+                        sdtRun.getSdtContent().getContent(),
+                        runs);
             }
         }
     }
