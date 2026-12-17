@@ -9,16 +9,25 @@ import java.math.BigInteger;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.BooleanDefaultTrue;
+import org.docx4j.wml.CTVerticalAlignRun;
+import org.docx4j.wml.Highlight;
 import org.docx4j.wml.RFonts;
 import org.docx4j.wml.RPr;
+import org.docx4j.wml.STVerticalAlignRun;
 import org.docx4j.wml.U;
 import org.docx4j.wml.UnderlineEnumeration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
+import ru.dev.docx4j_wrapper.builder.TextStyleBuilder;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
+import ru.dev.docx4j_wrapper.settings.enums.TextVerticalAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.UnderlineType;
 
 @DisplayName("Docx4jStyleApplier")
 class Docx4jStyleApplierTest {
@@ -204,6 +213,220 @@ class Docx4jStyleApplierTest {
             U u = rPr.getU();
             assertNotNull(u);
             assertEquals(UnderlineEnumeration.NONE, u.getVal());
+        }
+
+        @ParameterizedTest
+        @EnumSource(UnderlineType.class)
+        @DisplayName("Каждый UnderlineType → соответствующий w:u val")
+        void underlineType_allValues(UnderlineType type) {
+            UnderlineEnumeration expected = switch (type) {
+                case NONE -> UnderlineEnumeration.NONE;
+                case SINGLE -> UnderlineEnumeration.SINGLE;
+                case DOUBLE -> UnderlineEnumeration.DOUBLE;
+                case DOTTED -> UnderlineEnumeration.DOTTED;
+                case DASH -> UnderlineEnumeration.DASH;
+                case WAVE -> UnderlineEnumeration.WAVE;
+                case WORDS -> UnderlineEnumeration.WORDS;
+            };
+
+            TextStyle style = new TextStyleBuilder()
+                    .underlineType(type).build();
+
+            applier.applyTextStyle(style, rPr);
+
+            assertEquals(expected, rPr.getU().getVal());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "null, null,      NULL",
+                "true, null,      SINGLE",
+                "false, null,     NONE",
+                "null, DOUBLE,    DOUBLE",
+                "true, NONE,      NONE",
+                "false, WAVE,     WAVE",
+                "true, DOUBLE,    DOUBLE",
+                "false, DOUBLE,   DOUBLE"
+        })
+        @DisplayName("Приоритет underlineType над underline")
+        void underlinePriority(
+                String underline, String type, String expected) {
+
+            TextStyleBuilder builder = new TextStyleBuilder();
+            if (!"null".equals(underline)) {
+                builder.underline(Boolean.parseBoolean(underline));
+            }
+            if (!"null".equals(type)) {
+                builder.underlineType(UnderlineType.valueOf(type));
+            }
+
+            applier.applyTextStyle(builder.build(), rPr);
+
+            if ("NULL".equals(expected)) {
+                assertNull(rPr.getU());
+            } else {
+                assertNotNull(rPr.getU());
+                assertEquals(UnderlineEnumeration.valueOf(expected),
+                        rPr.getU().getVal());
+            }
+        }
+
+        @Test
+        @DisplayName("underline и underlineType оба null → w:u не создаётся")
+        void underlineBothNull_notSet() {
+            applier.applyTextStyle(new TextStyleBuilder().build(), rPr);
+
+            assertNull(rPr.getU());
+        }
+    }
+
+    @Nested
+    @DisplayName("Зачёркивание")
+    class Strike {
+
+        @Test
+        @DisplayName("strikethrough = true → w:strike с val=true")
+        void strikeTrue_set() {
+            TextStyle style = new TextStyleBuilder().strikethrough().build();
+
+            applier.applyTextStyle(style, rPr);
+
+            BooleanDefaultTrue strike = rPr.getStrike();
+            assertNotNull(strike);
+            assertTrue(strike.isVal());
+        }
+
+        @Test
+        @DisplayName("strikethrough = false → w:strike с val=false")
+        void strikeFalse_setWithFalse() {
+            TextStyle style = new TextStyleBuilder().strikethrough(false).build();
+
+            applier.applyTextStyle(style, rPr);
+
+            BooleanDefaultTrue strike = rPr.getStrike();
+            assertNotNull(strike);
+            assertTrue(!strike.isVal());
+        }
+
+        @Test
+        @DisplayName("doubleStrikethrough = true → w:dstrike с val=true")
+        void dstrikeTrue_set() {
+            TextStyle style = new TextStyleBuilder().doubleStrikethrough().build();
+
+            applier.applyTextStyle(style, rPr);
+
+            BooleanDefaultTrue dstrike = rPr.getDstrike();
+            assertNotNull(dstrike);
+            assertTrue(dstrike.isVal());
+        }
+
+        @Test
+        @DisplayName("doubleStrikethrough = false → w:dstrike с val=false")
+        void dstrikeFalse_setWithFalse() {
+            TextStyle style = new TextStyleBuilder().doubleStrikethrough(false).build();
+
+            applier.applyTextStyle(style, rPr);
+
+            BooleanDefaultTrue dstrike = rPr.getDstrike();
+            assertNotNull(dstrike);
+            assertTrue(!dstrike.isVal());
+        }
+
+        @Test
+        @DisplayName("strike и dstrike — независимые элементы")
+        void strikeAndDstrike_independent() {
+            TextStyle style = new TextStyleBuilder()
+                    .strikethrough()
+                    .doubleStrikethrough(false)
+                    .build();
+
+            applier.applyTextStyle(style, rPr);
+
+            assertTrue(rPr.getStrike().isVal());
+            assertTrue(!rPr.getDstrike().isVal());
+        }
+    }
+
+    @Nested
+    @DisplayName("Подсветка")
+    class Highlighting {
+
+        @Test
+        @DisplayName("highlight задаёт w:highlight")
+        void highlight_set() {
+            TextStyle style = new TextStyleBuilder().highlight("yellow").build();
+
+            applier.applyTextStyle(style, rPr);
+
+            Highlight highlight = rPr.getHighlight();
+            assertNotNull(highlight);
+            assertEquals("yellow", highlight.getVal());
+        }
+    }
+
+    @Nested
+    @DisplayName("Вертикальное выравнивание")
+    class VerticalAlignment {
+
+        @ParameterizedTest
+        @EnumSource(TextVerticalAlignment.class)
+        @DisplayName("Каждый TextVerticalAlignment → соответствующий w:vertAlign")
+        void vertAlign_allValues(TextVerticalAlignment align) {
+            STVerticalAlignRun expected = switch (align) {
+                case BASELINE -> STVerticalAlignRun.BASELINE;
+                case SUPERSCRIPT -> STVerticalAlignRun.SUPERSCRIPT;
+                case SUBSCRIPT -> STVerticalAlignRun.SUBSCRIPT;
+            };
+
+            TextStyle style = new TextStyleBuilder()
+                    .verticalAlignment(align).build();
+
+            applier.applyTextStyle(style, rPr);
+
+            CTVerticalAlignRun vertAlign = rPr.getVertAlign();
+            assertNotNull(vertAlign);
+            assertEquals(expected, vertAlign.getVal());
+        }
+
+        @Test
+        @DisplayName("vertAlign не задан → w:vertAlign отсутствует")
+        void vertAlignNotSet_notCreated() {
+            applier.applyTextStyle(new TextStyleBuilder().build(), rPr);
+
+            assertNull(rPr.getVertAlign());
+        }
+    }
+
+    @Nested
+    @DisplayName("Незаданные свойства не изменяют rPr")
+    class UnsetProperties {
+
+        @Test
+        @DisplayName("Полностью пустой style — новые элементы не создаются")
+        void emptyStyle_newElementsAbsent() {
+            applier.applyTextStyle(new TextStyleBuilder().build(), rPr);
+
+            assertNull(rPr.getStrike());
+            assertNull(rPr.getDstrike());
+            assertNull(rPr.getHighlight());
+            assertNull(rPr.getVertAlign());
+            assertNull(rPr.getU());
+        }
+
+        @Test
+        @DisplayName("Стиль со старым конструктором — новые элементы не создаются")
+        void legacyStyle_newElementsAbsent() {
+            TextStyle style = new TextStyle(
+                    12.0, "Arial", true, false, true, "FF0000");
+
+            applier.applyTextStyle(style, rPr);
+
+            assertNotNull(rPr.getSz());
+            assertNotNull(rPr.getB());
+            assertNull(rPr.getStrike());
+            assertNull(rPr.getDstrike());
+            assertNull(rPr.getHighlight());
+            assertNull(rPr.getVertAlign());
         }
     }
 
