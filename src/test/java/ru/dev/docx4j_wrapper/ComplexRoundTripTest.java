@@ -174,6 +174,14 @@ class ComplexRoundTripTest {
 
         // 1. Обычный абзац + форматированная замена + hyperlink + fldSimple
         P.Hyperlink link = new P.Hyperlink();
+        // Внешняя гиперссылка на Google: r:id → relationships part
+        org.docx4j.relationships.Relationship rel = new org.docx4j.relationships.Relationship();
+        rel.setId("rIdGoogle");
+        rel.setType("http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink");
+        rel.setTarget("https://www.google.com");
+        rel.setTargetMode("External");
+        main.getRelationshipsPart().addRelationship(rel);
+        link.setId(rel.getId());
         link.getContent().add(run("ссылка {{link}}"));
         CTSimpleField field = new CTSimpleField();
         field.setInstr(" PAGE ");
@@ -295,6 +303,16 @@ class ComplexRoundTripTest {
             if (u instanceof SdtBlock) sdtBlocks++;
         }
         assertTrue(hyperlinks >= 1, "hyperlink сохранён");
+        // Внешняя ссылка на Google сохраняет Target/TargetMode
+        boolean googleLink = false;
+        for (org.docx4j.relationships.Relationship r :
+                reloaded.getMainDocumentPart().getRelationshipsPart().getRelationships().values()) {
+            if ("https://www.google.com".equals(r.getTarget())
+                    && "External".equals(r.getTargetMode())) {
+                googleLink = true;
+            }
+        }
+        assertTrue(googleLink, "внешняя ссылка на Google сохранена");
         assertTrue(fields >= 1, "fldSimple сохранён");
         assertTrue(sdtBlocks >= 1, "SdtBlock сохранён");
 
