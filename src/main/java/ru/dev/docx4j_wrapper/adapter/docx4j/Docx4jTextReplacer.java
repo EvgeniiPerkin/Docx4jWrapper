@@ -53,8 +53,8 @@ import ru.dev.docx4j_wrapper.template.TemplateReplacements;
  *       исключаются из склейки; обычный текст {@code w:t} со словом
  *       PAGE и т.п. не совпадает с паттерном {@code {{key}}} и не
  *       изменяется;</li>
- *   <li>run'ы внутри {@code w:fldSimple} и {@code w:hyperlink} — не
- *       являются прямыми детьми абзаца;</li>
+ *   <li>run'ы внутри {@code w:fldSimple} — не являются прямыми
+ *       детьми абзаца;</li>
  *   <li>комментарии, сноски и прочие части — не обходятся.</li>
  * </ul>
  *
@@ -150,24 +150,30 @@ public final class Docx4jTextReplacer {
     private int replaceParagraph(P paragraph) {
         int count = 0;
         while (true) {
-            List<TextRun> runs = collectTextRuns(paragraph);
-            String full = concatenate(runs);
-
+            List<TextRun> bestRuns = null;
             int best = -1;
             String bestKey = null;
-            for (String key : replacements.asFormattedMap().keySet()) {
-                String placeholder = OPEN + key + CLOSE;
-                int idx = full.indexOf(placeholder);
-                if (idx >= 0 && (best < 0 || idx < best)) {
-                    best = idx;
-                    bestKey = key;
+
+            // Плейсхолдер ищется отдельно в каждом сегменте: текст
+            // гиперссылки не объединяется с текстом абзаца, поэтому
+            // плейсхолдер на границе сегмента совпадением не считается.
+            for (List<TextRun> segment : collectSegments(paragraph)) {
+                String full = concatenate(segment);
+                for (String key : replacements.asFormattedMap().keySet()) {
+                    String placeholder = OPEN + key + CLOSE;
+                    int idx = full.indexOf(placeholder);
+                    if (idx >= 0 && (best < 0 || idx < best)) {
+                        best = idx;
+                        bestKey = key;
+                        bestRuns = segment;
+                    }
                 }
             }
-            if (best < 0) {
+            if (bestRuns == null) {
                 return count;
             }
 
-            applyReplacement(paragraph, runs, bestKey, best);
+            applyReplacement(bestRuns, bestKey, best);
             count++;
         }
     }
@@ -183,7 +189,7 @@ public final class Docx4jTextReplacer {
      * сохранением его форматирования.</p>
      */
     private void applyReplacement(
-            P paragraph, List<TextRun> runs, String key, int start) {
+            List<TextRun> runs, String key, int start) {
 
         FormattedValue formatted = replacements.getFormatted(key);
         String value = formatted.getValue();
@@ -226,12 +232,15 @@ public final class Docx4jTextReplacer {
             // Стиль задан — отдельный run с собственным RPr.
             firstRun.text().setValue(prefix);
 
-            int index = paragraph.getContent().indexOf(firstRun.run());
-            paragraph.getContent().add(index + 1, createStyledRun(value, style));
+            // Вставка в тот же контейнер, что и исходный run
+            // (абзац или гиперссылка); контейнер не пересоздаётся.
+            List<Object> parent = firstRun.parent();
+            int index = parent.indexOf(firstRun.run());
+            parent.add(index + 1, createStyledRun(value, style));
 
             if (!suffix.isEmpty()) {
                 // Хвост сохраняет исходное форматирование run'а.
-                paragraph.getContent().add(index + 2,
+                parent.add(index + 2,
                         createRunWithText(suffix, firstRun.run().getRPr()));
             }
         }
@@ -290,20 +299,53 @@ public final class Docx4jTextReplacer {
     }
 
     /**
-     * Собирает run'ы абзаца, содержащие текст {@code w:t}, исключая
-     * run'ы полей Word ({@code w:fldChar}, {@code w:instrText}).
+     * Собирает сегменты run'ов абзаца: текст до/после гиперссылок и
+     * текст каждой гиперссылки отдельно. Граница {@code w:hyperlink} —
+     * часть семантики документа: текст ссылки не объединяется с
+     * текстом абзаца, поэтому плейсхолдер, начинающийся вне ссылки и
+     * заканчивающийся внутри неё, совпадением не считается.
+     *
+     * <p>Run'ы полей Word ({@code w:fldChar}, {@code w:instrText})
+     * исключаются.</p>
      */
-    private List<TextRun> collectTextRuns(P paragraph) {
-        List<TextRun> runs = new ArrayList<>();
+    private List<List<TextRun>> collectSegments(P paragraph) {
+        List<List<TextRun>> segments = new ArrayList<>();
+        List<TextRun> current = new ArrayList<>();
+
         for (Object element : paragraph.getContent()) {
-            if (unwrap(element) instanceof R run) {
-                Text text = extractText(run);
-                if (text != null && !isFieldRun(run)) {
-                    runs.add(new TextRun(run, text));
+            Object unwrapped = unwrap(element);
+            if (unwrapped instanceof R run) {
+                addIfText(run, paragraph.getContent(), current);
+            } else if (unwrapped instanceof P.Hyperlink hyperlink) {
+                // Сегмент текста абзаца заканчивается на границе ссылки
+                if (!current.isEmpty()) {
+                    segments.add(current);
+                    current = new ArrayList<>();
+                }
+                List<TextRun> linkRuns = new ArrayList<>();
+                for (Object child : hyperlink.getContent()) {
+                    if (unwrap(child) instanceof R run) {
+                        addIfText(run, hyperlink.getContent(), linkRuns);
+                    }
+                }
+                if (!linkRuns.isEmpty()) {
+                    segments.add(linkRuns);
                 }
             }
         }
-        return runs;
+        if (!current.isEmpty()) {
+            segments.add(current);
+        }
+        return segments;
+    }
+
+    /** Добавляет run в сегмент, если он содержит текст и не является полем. */
+    private void addIfText(
+            R run, List<Object> parent, List<TextRun> runs) {
+        Text text = extractText(run);
+        if (text != null && !isFieldRun(run)) {
+            runs.add(new TextRun(run, text, parent));
+        }
     }
 
     /** Первый {@code w:t} run'а или {@code null}, если текста нет. */
@@ -346,6 +388,10 @@ public final class Docx4jTextReplacer {
                 : element;
     }
 
-    /** Run абзаца и его текстовый элемент {@code w:t}. */
-    private record TextRun(R run, Text text) {}
+    /**
+     * Run и его текстовый элемент {@code w:t}; {@code parent} —
+     * контейнер run'а (содержимое абзаца или гиперссылки), в который
+     * вставляется форматированный run при стилизованной замене.
+     */
+    private record TextRun(R run, Text text, List<Object> parent) {}
 }
