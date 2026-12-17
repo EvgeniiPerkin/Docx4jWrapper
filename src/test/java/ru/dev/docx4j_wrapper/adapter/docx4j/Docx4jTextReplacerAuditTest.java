@@ -257,7 +257,7 @@ class Docx4jTextReplacerAuditTest {
         @Test
         @DisplayName("несколько ячеек с одинаковым ключом")
         void sameKeyInSeveralCells() {
-            Tbl table = oneRowTable("{{k}}", "{{k}}", "без");
+            oneRowTable("{{k}}", "{{k}}", "без");
 
             int count = new Docx4jTextReplacer(pkg,
                     new TemplateReplacements(Map.of("k", "X"))).replace();

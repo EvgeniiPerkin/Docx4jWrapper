@@ -192,7 +192,7 @@ class ComplexRoundTripTest {
         body.add(sdtBlock(12, inner));
 
         // 4. Таблица с вложенной таблицей
-        Tbl outer = simpleTable("внешняя");
+        simpleTable("внешняя");
         P outerCellP = paragraph("ячейка {{cell}}");
         Tc cell = F.createTc();
         cell.getContent().add(outerCellP);

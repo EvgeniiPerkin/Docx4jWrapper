@@ -197,7 +197,7 @@ class Docx4jTextReplacerHyperlinkTest {
             h.setAnchor("sect1");
             h.setHistory(Boolean.TRUE);
 
-            P p = paragraphWithLink("", h, "");
+            paragraphWithLink("", h, "");
 
             new Docx4jTextReplacer(pkg,
                     new TemplateReplacements(Map.of("target", "цель"))).replace();

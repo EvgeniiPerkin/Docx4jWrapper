@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.OutputStream;
 import java.math.BigInteger;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -31,7 +30,6 @@ import org.docx4j.wml.CTSimpleField;
 import org.docx4j.wml.CTSdtContentRun;
 import org.docx4j.wml.CTTxbxContent;
 import org.docx4j.wml.FldChar;
-import org.docx4j.wml.Hdr;
 import org.docx4j.wml.HdrFtrRef;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.P;

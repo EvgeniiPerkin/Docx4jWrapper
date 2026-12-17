@@ -395,7 +395,7 @@ class Docx4jTextReplacerTextBoxTest {
             graphic.setGraphicData(data);
             inline.setGraphic(graphic);
 
-            P p = paragraph(run("текст {{"), inline, run(" остальное"));
+            paragraph(run("текст {{"), inline, run(" остальное"));
 
             int count = new Docx4jTextReplacer(pkg,
                     new TemplateReplacements(Map.of("x", "VALUE"))).replace();
