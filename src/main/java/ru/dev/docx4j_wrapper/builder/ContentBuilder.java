@@ -8,6 +8,12 @@ import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jContentApplier;
 import ru.dev.docx4j_wrapper.content.ContentBlock;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 
+/**
+ * Флюентный билдер вставки блоков содержимого в тело документа.
+ *
+ * <p>Вставляет {@link ContentBlock}-блоки в {@code Body} до {@code w:sectPr}
+ * через {@code Docx4jContentApplier}.</p>
+ */
 public final class ContentBuilder {
 
     private final DocumentContext context;

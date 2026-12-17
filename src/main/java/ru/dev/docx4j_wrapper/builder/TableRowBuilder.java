@@ -11,6 +11,11 @@ import ru.dev.docx4j_wrapper.content.TableRowContent;
 import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 
+/**
+ * Флюентный билдер строки таблицы {@code TableRowContent}.
+ *
+ * <p>Ячейки, высота строки (twips или см), repeatHeader и cantSplit.</p>
+ */
 public final class TableRowBuilder {
 
     private final List<TableCellContent> cells = new ArrayList<>();

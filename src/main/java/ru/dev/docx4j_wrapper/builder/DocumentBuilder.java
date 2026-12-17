@@ -16,6 +16,13 @@ import ru.dev.docx4j_wrapper.settings.ParagraphStyle;
 import ru.dev.docx4j_wrapper.settings.SectionSettings;
 import ru.dev.docx4j_wrapper.settings.enums.StyleType;
 
+/**
+ * Флюентный билдер документа: секции, содержимое и реестр стилей.
+ *
+ * <p>Держит {@link DocumentContext}, список секций и стили
+ * ({@code addStyle}/{@code validateStyles}). {@code apply()} валидирует
+ * стили и регистрирует их в {@code styles.xml}.</p>
+ */
 public final class DocumentBuilder {
 
     private final DocumentContext context;

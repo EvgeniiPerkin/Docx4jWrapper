@@ -11,6 +11,12 @@ import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 
+/**
+ * Флюентный билдер ячейки таблицы {@code TableCellContent}.
+ *
+ * <p>Содержимое, вертикальное выравнивание, columnSpan, вертикальное
+ * объединение, отступы и заливка.</p>
+ */
 public final class TableCellBuilder {
 
     private CellVerticalAlignment verticalAlignment;

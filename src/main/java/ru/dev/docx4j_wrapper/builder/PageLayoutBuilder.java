@@ -24,6 +24,13 @@ import ru.dev.docx4j_wrapper.settings.enums.VerticalAlignment;
         .gutter(0.5)
         .build();
 */
+/**
+ * Флюентный билдер настроек страницы {@code PageSettings}.
+ *
+ * <p>Формат и размер страницы, ориентация, поля, буквица, отступы
+ * колонтитулов, флаги разных страниц, рамка страницы и вертикальное
+ * выравнивание.</p>
+ */
 public final class PageLayoutBuilder {
 
     private static final double DEFAULT_MARGIN = 1.27;

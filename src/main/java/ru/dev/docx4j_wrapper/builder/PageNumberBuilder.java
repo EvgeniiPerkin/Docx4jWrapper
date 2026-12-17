@@ -15,6 +15,12 @@ import ru.dev.docx4j_wrapper.settings.enums.PageNumberPosition;
         .position(PageNumberPosition.FOOTER_CENTER)
         .build();
 */
+/**
+ * Флюентный билдер настроек нумерации страниц {@code PageNumberSettings}.
+ *
+ * <p>Включение, начальный номер, формат и позиция отображения.
+ * Валидация состояния — в {@code build()}.</p>
+ */
 public final class PageNumberBuilder {
 
     private boolean enabled = true;

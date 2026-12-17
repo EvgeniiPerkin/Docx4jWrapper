@@ -19,6 +19,12 @@ import ru.dev.docx4j_wrapper.settings.TableSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
+/**
+ * Флюентный билдер таблицы {@code TableContent}.
+ *
+ * <p>Ширины (проценты или см), выравнивание, границы, отступы,
+ * интервал ячеек и колонки. Валидация состояния — в {@code build()}.</p>
+ */
 public final class TableBuilder {
     private Double width;
     private Double widthCm;

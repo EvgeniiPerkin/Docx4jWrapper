@@ -7,6 +7,12 @@ import ru.dev.docx4j_wrapper.settings.PageSettings;
 import ru.dev.docx4j_wrapper.settings.SectionSettings;
 import ru.dev.docx4j_wrapper.settings.enums.SectionBreak;
 
+/**
+ * Флюентный билдер секции {@code SectionSettings}.
+ *
+ * <p>Идентификатор, имя, разрыв секции, настройки страницы и
+ * колонтитулы; применяет результат в {@link DocumentBuilder}.</p>
+ */
 public final class SectionBuilder {
     private final DocumentBuilder documentBuilder;
 

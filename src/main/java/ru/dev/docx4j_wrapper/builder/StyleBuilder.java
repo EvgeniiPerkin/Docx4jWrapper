@@ -2,6 +2,12 @@ package ru.dev.docx4j_wrapper.builder;
 
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 
+/**
+ * Флюентный билдер символьного форматирования {@code TextStyle}.
+ *
+ * <p>Размер шрифта (pt), имя шрифта, bold/italic/underline, цвет
+ * (hex-6).</p>
+ */
 public final class StyleBuilder {
 
     private Double fontSize;

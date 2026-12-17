@@ -47,6 +47,13 @@ import ru.dev.docx4j_wrapper.settings.enums.SpecialCharacter;
         )
         .build();
 */
+/**
+ * Флюентный билдер абзаца {@code ParagraphContent}.
+ *
+ * <p>Текст и стили, изображения, поля номера страницы, гиперссылки,
+ * разметка {@code textMarkup}, выравнивание, отступы, интервалы,
+ * keepNext и ссылки на нумерацию/стили.</p>
+ */
 public final class ParagraphBuilder {
 
     private final List<ParagraphContentElement> elements = new ArrayList<>();
