@@ -1,5 +1,11 @@
 package ru.dev.docx4j_wrapper.settings;
 
+/**
+ * Настройки колонтитулов и подвалов страницы.
+ *
+ * <p>Отступы колонтитула и подвала (см) и флаги разных колонтитулов
+ * для первой страницы и чётных/нечётных страниц.</p>
+ */
 public class HeaderFooterSettings {
 
     private final double headerMargin;

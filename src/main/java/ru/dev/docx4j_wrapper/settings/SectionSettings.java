@@ -12,6 +12,12 @@ SectionSettings section2 = new SectionSettings(
     mainPageSettings
 );
  */
+/**
+ * Настройки секции документа.
+ *
+ * <p>Идентификатор (уникальный, непустой), имя, разрыв секции,
+ * последовательный {@code order}, настройки страницы и колонтитулы.</p>
+ */
 public class SectionSettings {
 
     private final String id;

@@ -2,6 +2,12 @@ package ru.dev.docx4j_wrapper.settings;
 
 import ru.dev.docx4j_wrapper.settings.enums.*;
 
+/**
+ * Настройки страницы и секции.
+ *
+ * <p>Формат и размер страницы, ориентация, поля, буквица, колонтитулы,
+ * рамка страницы, вертикальное выравнивание и нумерация страниц.</p>
+ */
 public class PageSettings {
 
     private final PageFormat format;

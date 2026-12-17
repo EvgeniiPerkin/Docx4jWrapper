@@ -2,6 +2,13 @@ package ru.dev.docx4j_wrapper.settings;
 
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
+/**
+ * Настройки таблицы.
+ *
+ * <p>Ширина (проценты или см — {@code widthCm} взаимоисключающи),
+ * выравнивание, общие границы, индивидуальные границы и их толщина,
+ * отступ и интервал ячеек.</p>
+ */
 public class TableSettings {
 
     private final Double width;

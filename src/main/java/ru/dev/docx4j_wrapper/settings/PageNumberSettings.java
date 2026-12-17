@@ -3,6 +3,12 @@ package ru.dev.docx4j_wrapper.settings;
 import ru.dev.docx4j_wrapper.settings.enums.PageNumberFormat;
 import ru.dev.docx4j_wrapper.settings.enums.PageNumberPosition;
 
+/**
+ * Настройки нумерации страниц.
+ *
+ * <p>Включение, начальный номер, формат и позиция отображения
+ * (колонтитул/подвал, левый/центр/правый).</p>
+ */
 public class PageNumberSettings {
     
     private final boolean enabled;

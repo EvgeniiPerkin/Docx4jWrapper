@@ -1,5 +1,10 @@
 package ru.dev.docx4j_wrapper.settings;
 
+/**
+ * Поля страницы в сантиметрах (см).
+ *
+ * <p>Четыре стороны и флаг зеркальных полей.</p>
+ */
 public class MarginSettings {
     
     private final double top;

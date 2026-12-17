@@ -1,5 +1,11 @@
 package ru.dev.docx4j_wrapper.settings;
 
+/**
+ * Толщина границ таблицы в пунктах (pt).
+ *
+ * <p>Шесть независимых {@code Double}-значений; {@code null} = «не задано».
+ * Значения должны быть больше нуля (иначе {@code IllegalArgumentException}).</p>
+ */
 public final class BorderSize {
 
     private final Double top;

@@ -3,7 +3,7 @@ package ru.dev.docx4j_wrapper.settings;
 import ru.dev.docx4j_wrapper.settings.enums.GutterPosition;
 
 /**
- * GutterSettings
+ * Настройки буквицы (переплётного поля): размер (см) и позиция.
  */
 public class GutterSettings {
 

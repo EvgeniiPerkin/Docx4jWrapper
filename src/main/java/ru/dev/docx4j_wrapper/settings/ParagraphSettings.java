@@ -4,6 +4,12 @@ import java.math.BigInteger;
 
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
+/**
+ * Настройки абзаца.
+ *
+ * <p>Выравнивание, отступы и интервалы (twips, 1/20 пункта), keepNext,
+ * ссылка на нумерацию и {@code styleId} именованного абзацного стиля.</p>
+ */
 public class ParagraphSettings {
     
     private final ParagraphAlignment alignment;

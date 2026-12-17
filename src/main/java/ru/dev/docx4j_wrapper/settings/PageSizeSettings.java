@@ -5,7 +5,7 @@ import java.util.Objects;
 import ru.dev.docx4j_wrapper.settings.enums.PageFormat;
 
 /**
- * PageSizeSettings
+ * Размер страницы: ширина и высота в сантиметрах (см) и формат.
  */
 public class PageSizeSettings {
 

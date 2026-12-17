@@ -3,6 +3,12 @@ package ru.dev.docx4j_wrapper.settings;
 import ru.dev.docx4j_wrapper.settings.enums.BorderDisplay;
 import ru.dev.docx4j_wrapper.settings.enums.BorderStyle;
 
+/**
+ * Настройки рамки страницы ( OOXML {@code w:pgBorders}).
+ *
+ * <p>Включение, толщина (единицы {@code w:sz}), цвет, стиль, отступ,
+ * отображение и наличие рамки по каждой из четырёх сторон.</p>
+ */
 public class BorderSettings {
     private final boolean enabled;
     private final int size;
