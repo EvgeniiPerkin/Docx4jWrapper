@@ -10,8 +10,13 @@ import org.docx4j.jaxb.Context;
 import org.docx4j.wml.ObjectFactory;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.wml.CTEndnotes;
+import org.docx4j.wml.CTFootnotes;
+import org.docx4j.wml.CTFtnEdn;
 import org.docx4j.wml.CTSimpleField;
 import org.docx4j.wml.FldChar;
 import org.docx4j.wml.SdtBlock;
@@ -36,6 +41,11 @@ import ru.dev.docx4j_wrapper.template.TemplateReplacements;
  *   <li>основной документ (body) — абзацы и таблицы (рекурсивно,
  *       включая вложенные таблицы);</li>
  *   <li>все {@link HeaderPart} и {@link FooterPart} пакета;</li>
+ *   <li>сноски и концевые сноски ({@link FootnotesPart},
+ *       {@link EndnotesPart}): содержимое каждой записи {@code CTFtnEdn}
+ *       (абзацы и таблицы) передаётся в существующий обход; системные
+ *       записи ({@code separator} и т.п.) фильтрации не требуют —
+ *       обычного текста для замены они не содержат.</li>
  *   <li>гиперссылки ({@code w:hyperlink}), простые поля ({@code w:fldSimple})
  *       и SDT-контейнеры ({@code w:sdt}: inline-{@code SdtRun} и
  *       блочный {@code SdtBlock}) — обходятся рекурсивно; сам
@@ -64,7 +74,7 @@ import ru.dev.docx4j_wrapper.template.TemplateReplacements;
  *   <li>run'ы внутри {@code w:fldSimple} и {@code w:sdt} — не являются
  *       прямыми детьми абзаца; плейсхолдер не пересекает границу
  *       такого контейнера;</li>
- *   <li>комментарии, сноски и прочие части — не обходятся.</li>
+ *   <li>комментарии и прочие части — не обходятся.</li>
  * </ul>
  *
  * <p>Класс мутирует переданный {@link WordprocessingMLPackage} на месте;
@@ -116,6 +126,16 @@ public final class Docx4jTextReplacer {
                 count += replaceParagraphs(headerPart.getJaxbElement().getContent());
             } else if (part instanceof FooterPart footerPart) {
                 count += replaceParagraphs(footerPart.getJaxbElement().getContent());
+            } else if (part instanceof FootnotesPart footnotesPart
+                    && footnotesPart.getJaxbElement() instanceof CTFootnotes footnotes) {
+                for (CTFtnEdn note : footnotes.getFootnote()) {
+                    count += replaceParagraphs(note.getContent());
+                }
+            } else if (part instanceof EndnotesPart endnotesPart
+                    && endnotesPart.getJaxbElement() instanceof CTEndnotes endnotes) {
+                for (CTFtnEdn note : endnotes.getEndnote()) {
+                    count += replaceParagraphs(note.getContent());
+                }
             }
         }
 
