@@ -2,11 +2,12 @@ package ru.dev.docx4j_wrapper.adapter.docx4j;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 import jakarta.xml.bind.JAXBElement;
 
+import org.docx4j.jaxb.Context;
+import org.docx4j.wml.ObjectFactory;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
@@ -14,11 +15,14 @@ import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.wml.FldChar;
 import org.docx4j.wml.P;
 import org.docx4j.wml.R;
+import org.docx4j.wml.RPr;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.Tc;
 import org.docx4j.wml.Text;
 import org.docx4j.wml.Tr;
 
+import ru.dev.docx4j_wrapper.settings.TextStyle;
+import ru.dev.docx4j_wrapper.template.FormattedValue;
 import ru.dev.docx4j_wrapper.template.TemplateReplacements;
 
 /**
@@ -34,9 +38,13 @@ import ru.dev.docx4j_wrapper.template.TemplateReplacements;
  * <p>Каждый абзац ({@code w:p}) обрабатывается независимо: текст его
  * run'ов склеивается, в склеенной строке ищется {@code {{key}}} (в том
  * случае, когда плейсхолдер разбит между несколькими {@code w:r} и
- * {@code w:t}). Замена записывается в первый run плейсхолдера (его
- * форматирование сохраняется), промежуточные run'ы очищаются, текст до
- * и после плейсхолдера в крайних run'ах сохраняется. Поддерживается
+ * {@code w:t}). Если значение не имеет стиля, замена записывается в
+ * первый run плейсхолдера (его форматирование сохраняется),
+ * промежуточные run'ы очищаются, текст до и после плейсхолдера в
+ * крайних run'ах сохраняется. Если значение — {@link FormattedValue}
+ * со стилем, подстановка записывается в новый run с собственным
+ * {@code w:rPr} ({@code w:rStyle} исходного run'а не наследуется), а
+ * окружающий текст сохраняет своё форматирование. Поддерживается
  * несколько плейсхолдеров в одном абзаце.</p>
  *
  * <p>Не затрагиваются:</p>
@@ -58,6 +66,9 @@ public final class Docx4jTextReplacer {
 
     private static final String OPEN = "{{";
     private static final String CLOSE = "}}";
+
+    private final ObjectFactory factory = Context.getWmlObjectFactory();
+    private final Docx4jStyleApplier styleApplier = new Docx4jStyleApplier();
 
     private final WordprocessingMLPackage wordPackage;
     private final TemplateReplacements replacements;
@@ -144,28 +155,39 @@ public final class Docx4jTextReplacer {
 
             int best = -1;
             String bestKey = null;
-            for (Map.Entry<String, String> entry : replacements.asMap().entrySet()) {
-                String placeholder = OPEN + entry.getKey() + CLOSE;
+            for (String key : replacements.asFormattedMap().keySet()) {
+                String placeholder = OPEN + key + CLOSE;
                 int idx = full.indexOf(placeholder);
                 if (idx >= 0 && (best < 0 || idx < best)) {
                     best = idx;
-                    bestKey = entry.getKey();
+                    bestKey = key;
                 }
             }
             if (best < 0) {
                 return count;
             }
 
-            applyReplacement(runs, full, bestKey, best);
+            applyReplacement(paragraph, runs, bestKey, best);
             count++;
         }
     }
 
-    /** Записывает замену в run'ы, покрывающие плейсхолдер. */
+    /**
+     * Записывает замену в run'ы, покрывающие плейсхолдер.
+     *
+     * <p>Если у значения есть {@link TextStyle}, подстановка записывается
+     * в НОВЫЙ run с собственным {@code w:rPr} (только свойства стиля;
+     * {@code RPr} исходного run'а не копируется, {@code w:rStyle} не
+     * наследуется) — форматирование окружающего текста не меняется.
+     * Без стиля сохраняется прежнее поведение: запись в первый run с
+     * сохранением его форматирования.</p>
+     */
     private void applyReplacement(
-            List<TextRun> runs, String full, String key, int start) {
+            P paragraph, List<TextRun> runs, String key, int start) {
 
-        String value = replacements.get(key);
+        FormattedValue formatted = replacements.getFormatted(key);
+        String value = formatted.getValue();
+        TextStyle style = formatted.getStyle();
         int end = start + OPEN.length() + key.length() + CLOSE.length();
 
         int first = -1;
@@ -190,16 +212,29 @@ public final class Docx4jTextReplacer {
             }
         }
 
-        // Первый run: текст до плейсхолдера + значение (+ текст после,
-        // если плейсхолдер целиком внутри этого же run'а).
         TextRun firstRun = runs.get(first);
-        StringBuilder firstText = new StringBuilder(
-                firstRun.text().getValue().substring(0, firstOffsetInRun));
-        firstText.append(value);
-        if (last == first) {
-            firstText.append(firstRun.text().getValue().substring(lastOffsetInRun));
+        String firstValue = firstRun.text().getValue();
+        String prefix = firstValue.substring(0, firstOffsetInRun);
+        String suffix = last == first
+                ? firstValue.substring(lastOffsetInRun)
+                : "";
+
+        if (style == null) {
+            // Стиль не задан — прежнее поведение: значение в первый run.
+            firstRun.text().setValue(prefix + value + suffix);
+        } else {
+            // Стиль задан — отдельный run с собственным RPr.
+            firstRun.text().setValue(prefix);
+
+            int index = paragraph.getContent().indexOf(firstRun.run());
+            paragraph.getContent().add(index + 1, createStyledRun(value, style));
+
+            if (!suffix.isEmpty()) {
+                // Хвост сохраняет исходное форматирование run'а.
+                paragraph.getContent().add(index + 2,
+                        createRunWithText(suffix, firstRun.run().getRPr()));
+            }
         }
-        firstRun.text().setValue(firstText.toString());
 
         // Промежуточные run'ы плейсхолдера очищаются.
         for (int i = first + 1; i < last; i++) {
@@ -212,6 +247,46 @@ public final class Docx4jTextReplacer {
             lastRun.text().setValue(
                     lastRun.text().getValue().substring(lastOffsetInRun));
         }
+    }
+
+    /** Создаёт run с текстом и стилем; собственный RPr, space="preserve". */
+    private R createStyledRun(String value, TextStyle style) {
+        R run = factory.createR();
+
+        RPr rPr = factory.createRPr();
+        styleApplier.applyTextStyle(style, rPr);
+        run.setRPr(rPr);
+
+        Text text = factory.createText();
+        text.setValue(value);
+        text.setSpace("preserve");
+        run.getContent().add(text);
+
+        return run;
+    }
+
+    /** Создаёт run с текстом и копией исходных свойств {@code rPr}. */
+    private R createRunWithText(String value, RPr originalRPr) {
+        R run = factory.createR();
+
+        if (originalRPr != null) {
+            RPr rPr = factory.createRPr();
+            rPr.setB(originalRPr.getB());
+            rPr.setI(originalRPr.getI());
+            rPr.setColor(originalRPr.getColor());
+            rPr.setSz(originalRPr.getSz());
+            rPr.setSzCs(originalRPr.getSzCs());
+            rPr.setRFonts(originalRPr.getRFonts());
+            rPr.setU(originalRPr.getU());
+            run.setRPr(rPr);
+        }
+
+        Text text = factory.createText();
+        text.setValue(value);
+        text.setSpace("preserve");
+        run.getContent().add(text);
+
+        return run;
     }
 
     /**
