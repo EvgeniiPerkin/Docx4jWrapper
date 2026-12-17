@@ -265,7 +265,14 @@ class Docx4jTextReplacerHyperlinkTest {
     @DisplayName("round-trip: hyperlink с заменой сохраняется в DOCX и переоткрывается")
     void roundTrip() throws Exception {
         P.Hyperlink h = link("{{site}}");
-        h.setAnchor("external");
+        // Внешняя relationship (как в ComplexRoundTripTest): TargetMode="External"
+        org.docx4j.relationships.Relationship rel = new org.docx4j.relationships.Relationship();
+        rel.setId("rIdExternal");
+        rel.setType("http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink");
+        rel.setTarget("https://example.com");
+        rel.setTargetMode("External");
+        pkg.getMainDocumentPart().getRelationshipsPart().addRelationship(rel);
+        h.setId(rel.getId());
         paragraphWithLink("Перейти на ", h, " — {{reason}}");
 
         Map<String, String> values = new LinkedHashMap<>();
