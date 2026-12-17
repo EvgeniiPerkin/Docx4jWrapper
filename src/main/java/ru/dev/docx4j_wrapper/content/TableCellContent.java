@@ -9,6 +9,12 @@ import ru.dev.docx4j_wrapper.settings.CellMargins;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 
+/**
+ * Содержимое ячейки таблицы: вложенные блоки, вертикальное выравнивание,
+ * вертикальное объединение, columnSpan, отступы и заливка.
+ *
+ * <p>Заливка — hex-цвет ({@code w:shd}).</p>
+ */
 public final class TableCellContent implements ContentBlock {
 
     private final List<ContentBlock> content;

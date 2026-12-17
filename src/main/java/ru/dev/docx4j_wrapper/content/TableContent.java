@@ -8,6 +8,11 @@ import java.util.Objects;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.TableSettings;
 
+/**
+ * Таблица документа: строки, настройки и ширины колонок.
+ *
+ * <p>Сумма ширин колонок обязана равняться 100 (проценты).</p>
+ */
 public final class TableContent implements ContentBlock {
     
     private final List<TableRowContent> rows;

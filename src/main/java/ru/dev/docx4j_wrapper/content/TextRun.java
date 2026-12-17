@@ -4,6 +4,12 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 
+/**
+ * Текстовый фрагмент абзаца: текст и необязательное символьное
+ * форматирование.
+ *
+ * <p>{@code null}-стиль = «без индивидуального форматирования».</p>
+ */
 public class TextRun implements ParagraphContentElement {
 
     private final String text;

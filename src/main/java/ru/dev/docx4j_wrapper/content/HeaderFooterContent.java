@@ -1,5 +1,11 @@
 package ru.dev.docx4j_wrapper.content;
 
+/**
+ * Набор колонтитулов и подвалов секции: шесть независимых вариантов
+ * (FIRST/DEFAULT/EVEN × Header/Footer).
+ *
+ * <p>{@code null} варианта = «не задано».</p>
+ */
 public class HeaderFooterContent {
     
     private final HeaderContent firstPageHeader;

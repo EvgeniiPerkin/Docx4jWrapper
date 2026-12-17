@@ -7,6 +7,12 @@ import java.util.Objects;
 
 import ru.dev.docx4j_wrapper.settings.RowHeight;
 
+/**
+ * Строка таблицы: ячейки, высота и флаги repeatHeader/cantSplit.
+ *
+ * <p>Высота задаётся в twips (1/20 пункта) через {@link RowHeight};
+ * {@code null} = «не задано».</p>
+ */
 public final class TableRowContent implements ContentBlock {
 
     private final List<TableCellContent> cells;
