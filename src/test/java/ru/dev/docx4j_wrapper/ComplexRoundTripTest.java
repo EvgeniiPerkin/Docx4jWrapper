@@ -114,6 +114,12 @@ class ComplexRoundTripTest {
 
     private Tbl simpleTable(String... cellTexts) {
         Tbl tbl = F.createTbl();
+        // w:tblGrid обязателен по схеме WordprocessingML
+        org.docx4j.wml.TblGrid grid = new org.docx4j.wml.TblGrid();
+        org.docx4j.wml.TblGridCol col = new org.docx4j.wml.TblGridCol();
+        col.setW(java.math.BigInteger.valueOf(4675));
+        grid.getGridCol().add(col);
+        tbl.setTblGrid(grid);
         for (String text : cellTexts) {
             P p = paragraph(text);
             Tc tc = F.createTc();
@@ -187,6 +193,8 @@ class ComplexRoundTripTest {
         Tc cell = F.createTc();
         cell.getContent().add(outerCellP);
         cell.getContent().add(simpleTable("внутренняя {{inner}}"));
+        // После вложенной таблицы в ячейке обязателен закрывающий w:p
+        cell.getContent().add(paragraph(""));
         Tr row = F.createTr();
         row.getContent().add(cell);
         Tbl tbl = F.createTbl();
