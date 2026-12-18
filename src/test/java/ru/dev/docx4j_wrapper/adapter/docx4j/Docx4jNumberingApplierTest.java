@@ -15,10 +15,13 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.PartName;
 import org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart;
+import org.docx4j.wml.CTTabStop;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.Lvl;
 import org.docx4j.wml.NumberFormat;
 import org.docx4j.wml.Numbering;
+import org.docx4j.wml.STTabJc;
+import org.docx4j.wml.Tabs;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -422,6 +425,103 @@ class Docx4jNumberingApplierTest {
             Lvl lvl = getFirstLvl();
             assertNull(lvl.getPPr(),
                     "pPr should be null when no indents are set");
+        }
+
+        // --- Табулятор на позиции начала текста (w:tabs) ---
+
+        @Test
+        @DisplayName("textIndent создаёт w:tabs/w:tab на позиции textIndent")
+        void textIndent_createsTabStop() {
+            NumberingDefinition def = NumberingBuilder.create()
+                    .level(0)
+                        .numFormat(NumberingFormat.DECIMAL)
+                        .numberPositionCm(0.5)
+                        .textIndentCm(1.25)
+                    .build();
+
+            applier.register(def);
+
+            Lvl lvl = getFirstLvl();
+            assertNotNull(lvl.getPPr());
+            Tabs tabs = lvl.getPPr().getTabs();
+            assertNotNull(tabs, "tabs should be created when textIndent set");
+            assertEquals(1, tabs.getTab().size());
+            CTTabStop tab = tabs.getTab().get(0);
+            assertEquals(STTabJc.LEFT, tab.getVal());
+            assertEquals(BigInteger.valueOf(709), tab.getPos(),
+                    "tab stop position should equal textIndent");
+        }
+
+        @Test
+        @DisplayName("Позиция табулятора совпадает с w:ind/@w:left")
+        void tabStopPositionMatchesLeftIndent() {
+            NumberingDefinition def = NumberingBuilder.create()
+                    .level(0)
+                        .listIndentation(0.5, 1.25)
+                    .build();
+
+            applier.register(def);
+
+            var ind = getFirstLvl().getPPr().getInd();
+            CTTabStop tab = getFirstLvl().getPPr().getTabs()
+                    .getTab().get(0);
+            assertEquals(ind.getLeft(), tab.getPos(),
+                    "tab stop pos must equal w:ind/@w:left");
+        }
+
+        @Test
+        @DisplayName("Маркированный список: табулятор создаётся")
+        void bulletList_createsTabStop() {
+            NumberingDefinition def = NumberingBuilder.create()
+                    .level(0)
+                        .numFormat(NumberingFormat.BULLET)
+                        .levelText("\u2022")
+                        .listIndentation(0.5, 1.25)
+                    .build();
+
+            applier.register(def);
+
+            Lvl lvl = getFirstLvl();
+            assertEquals(STTabJc.LEFT,
+                    lvl.getPPr().getTabs().getTab().get(0).getVal());
+            assertEquals(BigInteger.valueOf(709),
+                    lvl.getPPr().getTabs().getTab().get(0).getPos());
+        }
+
+        @Test
+        @DisplayName("Несколько уровней: у каждого свой табулятор")
+        void multipleLevels_eachLevelHasOwnTabStop() {
+            NumberingDefinition def = NumberingBuilder.create()
+                    .level(0)
+                        .listIndentation(0.5, 1.25)
+                    .level(1)
+                        .listIndentation(1.0, 2.0)
+                    .build();
+
+            applier.register(def);
+
+            List<Lvl> lvls = getNumbering().getAbstractNum().get(0)
+                    .getLvl();
+            assertEquals(BigInteger.valueOf(709),
+                    lvls.get(0).getPPr().getTabs().getTab().get(0).getPos());
+            assertEquals(BigInteger.valueOf(1134),
+                    lvls.get(1).getPPr().getTabs().getTab().get(0).getPos());
+        }
+
+        @Test
+        @DisplayName("Только numberPosition: табулятор не создаётся")
+        void onlyNumberPosition_noTabStop() {
+            NumberingDefinition def = NumberingBuilder.create()
+                    .level(0)
+                        .numFormat(NumberingFormat.DECIMAL)
+                        .numberPosition(BigInteger.valueOf(720))
+                    .build();
+
+            applier.register(def);
+
+            Lvl lvl = getFirstLvl();
+            assertTrue(lvl.getPPr() == null || lvl.getPPr().getTabs() == null,
+                    "tabs should not be created without textIndent");
         }
     }
 

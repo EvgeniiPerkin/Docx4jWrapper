@@ -21,8 +21,11 @@ import org.docx4j.wml.NumberFormat;
 import org.docx4j.wml.Numbering;
 import org.docx4j.wml.NumFmt;
 import org.docx4j.wml.ObjectFactory;
+import org.docx4j.wml.CTTabStop;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.PPrBase;
+import org.docx4j.wml.STTabJc;
+import org.docx4j.wml.Tabs;
 
 import ru.dev.docx4j_wrapper.core.DocumentContext;
 import ru.dev.docx4j_wrapper.settings.NumberingDefinition;
@@ -225,10 +228,23 @@ public final class Docx4jNumberingApplier {
             lvl.setLvlJc(jc);
         }
 
-        // pPr with indents
+        // pPr with indents and tab stop at text start position
         if (level.getTextIndent() != null
                 || level.getNumberPosition() != null) {
             PPr pPr = factory.createPPr();
+
+            // Табулятор на позиции начала текста: при suff=tab переход от
+            // номера к тексту попадает точно на textIndent независимо от
+            // ширины номера/маркера (структура OOXML Microsoft Word).
+            if (level.getTextIndent() != null) {
+                Tabs tabs = factory.createTabs();
+                CTTabStop tab = factory.createCTTabStop();
+                tab.setVal(STTabJc.LEFT);
+                tab.setPos(level.getTextIndent());
+                tabs.getTab().add(tab);
+                pPr.setTabs(tabs);
+            }
+
             PPrBase.Ind ind = factory.createPPrBaseInd();
 
             if (level.getTextIndent() != null) {
