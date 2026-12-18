@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.TreeMap;
 
+import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jUnitConverter;
 import ru.dev.docx4j_wrapper.settings.NumberingDefinition;
 import ru.dev.docx4j_wrapper.settings.NumberingLevel;
 import ru.dev.docx4j_wrapper.settings.enums.LevelJustification;
@@ -144,6 +145,68 @@ public final class NumberingBuilder {
             this.state.textIndent = Objects.requireNonNull(
                     value, "textIndent must not be null");
             return this;
+        }
+
+        /**
+         * Положение номера от левого края в сантиметрах.
+         *
+         * <p>Конвертирует в twips через
+         * {@link ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jUnitConverter}.
+         * Значение должно быть конечным и неотрицательным. Перекрывает
+         * ранее заданное положение номера (в см или twips).</p>
+         *
+         * @throws IllegalArgumentException если значение не конечное или
+         *         отрицательное
+         */
+        public LevelBuilder numberPositionCm(double cm) {
+            this.state.numberPosition = toTwips(cm, "numberPositionCm");
+            return this;
+        }
+
+        /**
+         * Положение начала текста от левого края в сантиметрах.
+         *
+         * <p>Конвертирует в twips через
+         * {@link ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jUnitConverter}.
+         * Значение должно быть конечным и неотрицательным. Перекрывает
+         * ранее заданный отступ текста (в см или twips).</p>
+         *
+         * @throws IllegalArgumentException если значение не конечное или
+         *         отрицательное
+         */
+        public LevelBuilder textIndentCm(double cm) {
+            this.state.textIndent = toTwips(cm, "textIndentCm");
+            return this;
+        }
+
+        /**
+         * Задаёт положение номера и отступ текста в сантиметрах одним вызовом.
+         *
+         * <p>Оба значения должны быть конечными и неотрицательными.
+         * Проверка {@code textIndent >= numberPosition} выполняется в
+         * {@code build()}.</p>
+         *
+         * @throws IllegalArgumentException если любое значение не конечное
+         *         или отрицательное
+         */
+        public LevelBuilder listIndentation(double numberPositionCm,
+                double textIndentCm) {
+            BigInteger number =
+                    toTwips(numberPositionCm, "numberPositionCm");
+            BigInteger text =
+                    toTwips(textIndentCm, "textIndentCm");
+            this.state.numberPosition = number;
+            this.state.textIndent = text;
+            return this;
+        }
+
+        private static BigInteger toTwips(double cm, String paramName) {
+            if (Double.isNaN(cm) || Double.isInfinite(cm) || cm < 0) {
+                throw new IllegalArgumentException(
+                        paramName + " must be finite and non-negative, "
+                                + "but was: " + cm);
+            }
+            return BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(cm));
         }
 
         public LevelBuilder suffix(NumberSuffix suffix) {
