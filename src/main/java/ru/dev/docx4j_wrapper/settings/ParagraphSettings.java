@@ -21,6 +21,7 @@ public class ParagraphSettings {
     private final Boolean keepNext;
     private final NumberingReference numbering;
     private final String styleId;
+    private final LineSpacing lineSpacing;
 
     public ParagraphSettings(
             ParagraphAlignment alignment,
@@ -57,6 +58,21 @@ public class ParagraphSettings {
             Boolean keepNext,
             NumberingReference numbering,
             String styleId) {
+        this(alignment, leftIndent, rightIndent, firstLineIndent,
+                spacingBefore, spacingAfter, keepNext, numbering, styleId, null);
+    }
+
+    public ParagraphSettings(
+            ParagraphAlignment alignment,
+            BigInteger leftIndent,
+            BigInteger rightIndent,
+            BigInteger firstLineIndent,
+            BigInteger spacingBefore,
+            BigInteger spacingAfter,
+            Boolean keepNext,
+            NumberingReference numbering,
+            String styleId,
+            LineSpacing lineSpacing) {
 
         this.alignment = alignment;
         this.leftIndent = leftIndent;
@@ -67,6 +83,7 @@ public class ParagraphSettings {
         this.keepNext = keepNext;
         this.numbering = numbering;
         this.styleId = styleId;
+        this.lineSpacing = lineSpacing;
     }
 
     public ParagraphAlignment getAlignment() {
@@ -107,5 +124,13 @@ public class ParagraphSettings {
      */
     public String getStyleId() {
         return styleId;
+    }
+
+    /**
+     * @return межстрочный интервал;
+     *         {@code null} — интервал не задан (наследуется по умолчанию)
+     */
+    public LineSpacing getLineSpacing() {
+        return lineSpacing;
     }
 }
