@@ -279,4 +279,130 @@ public class NumberingBuilderTest {
         assertThrows(NullPointerException.class,
                 () -> level.justification(null));
     }
+
+    // =====================================================================
+    // Отступы в сантиметрах (numberPositionCm / textIndentCm / listIndentation)
+    // =====================================================================
+
+    @Test
+    @DisplayName("numberPositionCm/textIndentCm конвертируют см в twips")
+    void cmMethods_convertToTwips() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .numFormat(NumberingFormat.DECIMAL)
+                    .numberPositionCm(0.5)
+                    .textIndentCm(1.25)
+                .build();
+
+        NumberingLevel level = def.getLevels().get(0);
+        assertEquals(BigInteger.valueOf(283), level.getNumberPosition(),
+                "0.5 cm should be 283 twips");
+        assertEquals(BigInteger.valueOf(709), level.getTextIndent(),
+                "1.25 cm should be 709 twips");
+    }
+
+    @Test
+    @DisplayName("listIndentation задаёт положение номера и отступ текста")
+    void listIndentation_setsBothValues() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .listIndentation(0.5, 1.25)
+                .build();
+
+        NumberingLevel level = def.getLevels().get(0);
+        assertEquals(BigInteger.valueOf(283), level.getNumberPosition());
+        assertEquals(BigInteger.valueOf(709), level.getTextIndent());
+    }
+
+    @Test
+    @DisplayName("Отрицательные сантиметры отклоняются")
+    void negativeCm_throws() {
+        NumberingBuilder.LevelBuilder level =
+                NumberingBuilder.create().level(0);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> level.numberPositionCm(-0.1));
+        assertThrows(IllegalArgumentException.class,
+                () -> level.textIndentCm(-1.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> level.listIndentation(-1.0, 2.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> level.listIndentation(0.5, -1.0));
+    }
+
+    @Test
+    @DisplayName("NaN и Infinity отклоняются")
+    void nonFiniteCm_throws() {
+        NumberingBuilder.LevelBuilder level =
+                NumberingBuilder.create().level(0);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> level.numberPositionCm(Double.NaN));
+        assertThrows(IllegalArgumentException.class,
+                () -> level.textIndentCm(Double.POSITIVE_INFINITY));
+        assertThrows(IllegalArgumentException.class,
+                () -> level.numberPositionCm(Double.NEGATIVE_INFINITY));
+    }
+
+    @Test
+    @DisplayName("Cm-отступы: textIndent < numberPosition отклоняется в build()")
+    void cmTextIndentLessThanNumberPosition_throws() {
+        NumberingBuilder.LevelBuilder level =
+                NumberingBuilder.create().level(0);
+        level.numberPositionCm(1.0);
+        level.textIndentCm(0.5);
+
+        assertThrows(IllegalStateException.class, level::build);
+    }
+
+    @Test
+    @DisplayName("Последний вызов выигрывает при смешении см и twips")
+    void mixingUnits_lastCallWins() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .numberPositionCm(0.5)
+                    .numberPosition(BigInteger.valueOf(400))
+                    .textIndentCm(1.25)
+                .build();
+
+        NumberingLevel level = def.getLevels().get(0);
+        assertEquals(BigInteger.valueOf(400), level.getNumberPosition(),
+                "twips value should win over earlier cm value");
+        assertEquals(BigInteger.valueOf(709), level.getTextIndent(),
+                "cm value should be kept when twips is not set");
+    }
+
+    @Test
+    @DisplayName("Настройки разных уровней независимы")
+    void differentLevels_independentSettings() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .listIndentation(0.5, 1.25)
+                .level(1)
+                    .listIndentation(1.0, 2.0)
+                .build();
+
+        assertEquals(BigInteger.valueOf(283),
+                def.getLevels().get(0).getNumberPosition());
+        assertEquals(BigInteger.valueOf(709),
+                def.getLevels().get(0).getTextIndent());
+        assertEquals(BigInteger.valueOf(567),
+                def.getLevels().get(1).getNumberPosition());
+        assertEquals(BigInteger.valueOf(1134),
+                def.getLevels().get(1).getTextIndent());
+    }
+
+    @Test
+    @DisplayName("Старый BigInteger API сохраняет семантику twips")
+    void oldBigIntegerApi_unchanged() {
+        NumberingDefinition def = NumberingBuilder.create()
+                .level(0)
+                    .numberPosition(BigInteger.valueOf(720))
+                    .textIndent(BigInteger.valueOf(1080))
+                .build();
+
+        NumberingLevel level = def.getLevels().get(0);
+        assertEquals(BigInteger.valueOf(720), level.getNumberPosition());
+        assertEquals(BigInteger.valueOf(1080), level.getTextIndent());
+    }
 }
