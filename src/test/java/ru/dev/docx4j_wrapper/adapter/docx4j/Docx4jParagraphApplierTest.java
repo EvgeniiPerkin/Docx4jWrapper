@@ -13,6 +13,8 @@ import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
+import org.docx4j.wml.PPrBase;
+import org.docx4j.wml.STLineSpacingRule;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.Text;
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import ru.dev.docx4j_wrapper.builder.ParagraphBuilder;
 import ru.dev.docx4j_wrapper.builder.StyleBuilder;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
+import ru.dev.docx4j_wrapper.settings.LineSpacing;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
@@ -524,6 +527,129 @@ class Docx4jParagraphApplierTest {
 
             assertNull(run.getRPr(),
                     "RPr should be null for plain text without style");
+        }
+    }
+
+    // =====================================================================
+    // Межстрочный интервал (w:spacing@w:line, w:lineRule)
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Межстрочный интервал")
+    class LineSpacingApplier {
+
+        @Test
+        @DisplayName("multiple(1.5) → w:line=360, w:lineRule=auto")
+        void multiple_setsLineAndAutoRule() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .lineSpacingMultiple(1.5)
+                    .text("текст")
+                    .build();
+
+            P paragraph = applier.apply(content);
+            PPrBase.Spacing sp = paragraph.getPPr().getSpacing();
+
+            assertNotNull(sp);
+            assertEquals(BigInteger.valueOf(360), sp.getLine());
+            assertEquals(STLineSpacingRule.AUTO, sp.getLineRule());
+        }
+
+        @Test
+        @DisplayName("exact(300) → w:line=300, w:lineRule=exact")
+        void exact_setsExactRule() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .lineSpacing(LineSpacing.exact(BigInteger.valueOf(300)))
+                    .text("текст")
+                    .build();
+
+            P paragraph = applier.apply(content);
+            PPrBase.Spacing sp = paragraph.getPPr().getSpacing();
+
+            assertNotNull(sp);
+            assertEquals(BigInteger.valueOf(300), sp.getLine());
+            assertEquals(STLineSpacingRule.EXACT, sp.getLineRule());
+        }
+
+        @Test
+        @DisplayName("atLeast(240) → w:line=240, w:lineRule=atLeast")
+        void atLeast_setsAtLeastRule() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .lineSpacing(LineSpacing.atLeast(BigInteger.valueOf(240)))
+                    .text("текст")
+                    .build();
+
+            P paragraph = applier.apply(content);
+            PPrBase.Spacing sp = paragraph.getPPr().getSpacing();
+
+            assertNotNull(sp);
+            assertEquals(BigInteger.valueOf(240), sp.getLine());
+            assertEquals(STLineSpacingRule.AT_LEAST, sp.getLineRule());
+        }
+
+        @Test
+        @DisplayName("только lineSpacing → Spacing создан без before/after")
+        void onlyLineSpacing_noBeforeAfter() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .lineSpacingMultiple(2.0)
+                    .text("текст")
+                    .build();
+
+            P paragraph = applier.apply(content);
+            PPrBase.Spacing sp = paragraph.getPPr().getSpacing();
+
+            assertNotNull(sp);
+            assertNull(sp.getBefore());
+            assertNull(sp.getAfter());
+            assertEquals(BigInteger.valueOf(480), sp.getLine());
+        }
+
+        @Test
+        @DisplayName("только before/after → line и lineRule не заданы")
+        void onlyBeforeAfter_noLine() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .spacing(BigInteger.valueOf(100), BigInteger.valueOf(200))
+                    .text("текст")
+                    .build();
+
+            P paragraph = applier.apply(content);
+            PPrBase.Spacing sp = paragraph.getPPr().getSpacing();
+
+            assertNotNull(sp);
+            assertEquals(BigInteger.valueOf(100), sp.getBefore());
+            assertEquals(BigInteger.valueOf(200), sp.getAfter());
+            assertNull(sp.getLine());
+            assertNull(sp.getLineRule());
+        }
+
+        @Test
+        @DisplayName("lineSpacing и before/after вместе → все заданы")
+        void combined_setsAll() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .spacing(BigInteger.valueOf(100), BigInteger.valueOf(200))
+                    .lineSpacingMultiple(1.15)
+                    .text("текст")
+                    .build();
+
+            P paragraph = applier.apply(content);
+            PPrBase.Spacing sp = paragraph.getPPr().getSpacing();
+
+            assertNotNull(sp);
+            assertEquals(BigInteger.valueOf(100), sp.getBefore());
+            assertEquals(BigInteger.valueOf(200), sp.getAfter());
+            assertEquals(BigInteger.valueOf(276), sp.getLine());
+            assertEquals(STLineSpacingRule.AUTO, sp.getLineRule());
+        }
+
+        @Test
+        @DisplayName("интервал не задан → Spacing не создаётся")
+        void notSet_noSpacing() {
+            ParagraphContent content = new ParagraphBuilder()
+                    .text("текст")
+                    .build();
+
+            P paragraph = applier.apply(content);
+
+            assertNull(paragraph.getPPr().getSpacing());
         }
     }
 }

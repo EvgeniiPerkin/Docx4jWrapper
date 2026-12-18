@@ -22,6 +22,8 @@ import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
 import ru.dev.docx4j_wrapper.content.TextRun;
 import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
+import org.docx4j.wml.STLineSpacingRule;
+import ru.dev.docx4j_wrapper.settings.enums.LineSpacingRule;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
 /**
@@ -170,11 +172,18 @@ public final class Docx4jParagraphApplier {
             pPr.setInd(ind);
         }
 
-        if (settings.getSpacingBefore() != null || settings.getSpacingAfter() != null) {
+        if (settings.getSpacingBefore() != null || settings.getSpacingAfter() != null
+                || settings.getLineSpacing() != null) {
             PPrBase.Spacing spacing = factory.createPPrBaseSpacing();
 
             spacing.setBefore(settings.getSpacingBefore());
             spacing.setAfter(settings.getSpacingAfter());
+
+            if (settings.getLineSpacing() != null) {
+                spacing.setLine(settings.getLineSpacing().getValue());
+                spacing.setLineRule(mapLineSpacingRule(
+                        settings.getLineSpacing().getRule()));
+            }
 
             pPr.setSpacing(spacing);
         }
@@ -306,6 +315,19 @@ public final class Docx4jParagraphApplier {
         run.getContent().add(text);
 
         return run;
+    }
+
+    private STLineSpacingRule mapLineSpacingRule(LineSpacingRule rule) {
+        switch (rule) {
+            case AUTO:
+                return STLineSpacingRule.AUTO;
+            case EXACT:
+                return STLineSpacingRule.EXACT;
+            case AT_LEAST:
+                return STLineSpacingRule.AT_LEAST;
+            default:
+                throw new IllegalArgumentException("Unsupported line spacing rule: " + rule);
+        }
     }
 
     private JcEnumeration mapAlignment(ParagraphAlignment alignment) {
