@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jUnitConverter;
 import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.content.InlineImage;
 import ru.dev.docx4j_wrapper.content.HyperlinkContent;
@@ -18,6 +19,7 @@ import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
 import ru.dev.docx4j_wrapper.content.TextRun;
 import ru.dev.docx4j_wrapper.content.markup.TextMarkupParser;
+import ru.dev.docx4j_wrapper.settings.LineSpacing;
 import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
@@ -67,6 +69,7 @@ public final class ParagraphBuilder {
     private Boolean keepNext;
     private NumberingReference numbering;
     private String styleId;
+    private LineSpacing lineSpacing;
 
     /**
      * Добавляет текст без индивидуального форматирования.
@@ -340,6 +343,46 @@ public final class ParagraphBuilder {
         return this;
     }
 
+    /**
+     * Устанавливает межстрочный интервал.
+     *
+     * @param lineSpacing межстрочный интервал;
+     *                    {@code null} — сбросить настройку (наследовать по умолчанию)
+     * @return этот билдер
+     */
+    public ParagraphBuilder lineSpacing(LineSpacing lineSpacing) {
+        this.lineSpacing = lineSpacing;
+        return this;
+    }
+
+    /**
+     * Устанавливает кратность стандартного межстрочного интервала
+     * (правило {@code auto}): 1.0, 1.15, 1.5, 2.0 и т.п.
+     */
+    public ParagraphBuilder lineSpacingMultiple(double factor) {
+        return lineSpacing(LineSpacing.multiple(factor));
+    }
+
+    /**
+     * Устанавливает точную высоту строки (правило {@code exact}),
+     * в пунктах (конвертация в twips через
+     * {@code Docx4jUnitConverter.ptToDxa}).
+     */
+    public ParagraphBuilder lineSpacingExact(double pt) {
+        return lineSpacing(LineSpacing.exact(
+                BigInteger.valueOf(Docx4jUnitConverter.ptToDxa(pt))));
+    }
+
+    /**
+     * Устанавливает минимальную высоту строки (правило {@code atLeast}),
+     * в пунктах (конвертация в twips через
+     * {@code Docx4jUnitConverter.ptToDxa}).
+     */
+    public ParagraphBuilder lineSpacingAtLeast(double pt) {
+        return lineSpacing(LineSpacing.atLeast(
+                BigInteger.valueOf(Docx4jUnitConverter.ptToDxa(pt))));
+    }
+
     public ParagraphBuilder keepNext(boolean value) {
         this.keepNext = value;
         return this;
@@ -381,7 +424,8 @@ public final class ParagraphBuilder {
             spacingAfter,
             keepNext,
             numbering,
-            styleId
+            styleId,
+            lineSpacing
         );
 
         return ParagraphContent.of(elements, settings);
