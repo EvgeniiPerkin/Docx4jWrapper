@@ -58,8 +58,7 @@ DocumentBuilder builder = new DocumentBuilder(context);
 
 builder.content()
         .add(new ParagraphBuilder().text("Привет, мир!").build())
-        .add(new ParagraphBuilder().text("Второй абзац").build())
-        .apply();
+        .add(new ParagraphBuilder().text("Второй абзац").build());
 
 builder.apply();
 context.getWordPackage().save(new File("output.docx"));
@@ -128,7 +127,7 @@ PageNumberSettings pageNumberSettings = PageNumberBuilder.create()
         .enabled(true)
         .startFrom(1)
         .format(PageNumberFormat.DECIMAL)
-        .position(PageNumberPosition.BOTTOM_CENTER)
+        .position(PageNumberPosition.FOOTER_CENTER)
         .build();
 ```
 
@@ -231,24 +230,27 @@ ImageContent floating = ImageContentBuilder.create()
 
 ```java
 NumberingDefinition definition = NumberingBuilder.create()
-        .level(1)
+        .level(0)
             .numFormat(NumberingFormat.DECIMAL)
             .levelText("%1.")
             .start(1)
+            .suffix(NumberSuffix.TAB)
         .build();
+
+NumberingReference reference = new NumberingReference(definition, 0);
 
 ParagraphContent item = new ParagraphBuilder()
         .text("Пункт списка")
-        .numbering(new NumberingReference(definition.getId()))
+        .numbering(reference)
         .build();
 ```
 
 ### 8. Именованные абзацные стили
 
 ```java
-builder.addStyle(new ParagraphStyleBuilder()
+builder.addStyle(ParagraphStyleBuilder.create()
         .id("Heading1").name("Заголовок 1")
-        .bold(true).fontSize(16)
+        .textStyle(new StyleBuilder().bold().fontSize(16).build())
         .build());
 builder.validateStyles();
 
@@ -346,11 +348,59 @@ target.getWordPackage().save(new File("target.docx"));
 Полный пример с форматированием цен (добавление «₽» к третьей колонке)
 см. `TableImportVisualDemo` в тестах.
 
-### 11. Валидация макета
+### 11. Гиперссылки
 
 ```java
-LayoutValidator validator = new LayoutValidator(context);
-ValidationResult result = validator.validate();  // STRICT / LENIENT
+ParagraphContent p = new ParagraphBuilder()
+        .text("Документация: ")
+        .hyperlink("docx4j", URI.create("https://www.docx4java.org/docx4j/"),
+                new TextStyleBuilder().color("0563C1").build())
+        .build();
+```
+
+Ссылка — абсолютный http/https-адрес (`TargetMode="External"`); другой
+схема не допускается (`IllegalArgumentException`). Плейсхолдер `{{key}}`
+внутри гиперссылки заменяется механизмом шаблонов.
+
+### 12. Разметка текста и специальные символы
+
+```java
+new ParagraphBuilder()
+        .textMarkup("{+b}Жирный{/b} и {+i}курсив{/i}")
+        .addUnicode(0x2122)                       // ™
+        .addSpecialCharacter(SpecialCharacter.EM_DASH)
+        .build();
+```
+
+`textMarkup` разбирает строку с тегами `{+b}…{/b}`, `{+i}…{/i}`,
+`{+u}…{/u}`, `{+s}…{/s}`, `{+sub}`, `{+sup}`, `{+color=RRGGBB}`,
+`{+size=NN}` и специальные символы (`{nbsp}`, `{mdash}` и т.д.).
+Ошибки разметки — `IllegalArgumentException`.
+
+### 13. Номер страницы в потоке абзаца и межстрочный интервал
+
+```java
+new ParagraphBuilder()
+        .text("Страница ")
+        .addPageNumber()                          // поле PAGE
+        .text(" из 10")
+        .build();
+
+new ParagraphBuilder()
+        .text("Полуторный интервал")
+        .lineSpacingMultiple(1.5)                 // или lineSpacingExact(pt),
+        .build();                                 // lineSpacingAtLeast(pt)
+```
+
+### 14. Валидация макета
+
+```java
+List<SectionSettings> sections = builder.getSections();
+ValidationResult result = new LayoutValidator().validate(
+        sections, new ValidationSettings(ValidationMode.STRICT));
+if (!result.isValid()) {
+    result.getErrors().forEach(System.err::println);
+}
 ```
 
 ## Тесты и разработка
