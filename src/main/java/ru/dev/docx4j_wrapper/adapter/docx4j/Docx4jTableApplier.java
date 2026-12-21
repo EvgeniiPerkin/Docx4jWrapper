@@ -15,6 +15,7 @@ import ru.dev.docx4j_wrapper.settings.RowHeight;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
+import ru.dev.docx4j_wrapper.settings.TablePosition;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
 import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
@@ -25,6 +26,7 @@ import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.CTHeight;
 import org.docx4j.wml.CTShd;
+import org.docx4j.wml.CTTblPPr;
 import org.docx4j.wml.CTVerticalJc;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
@@ -32,6 +34,7 @@ import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.STBorder;
 import org.docx4j.wml.STHeightRule;
 import org.docx4j.wml.STShd;
+import org.docx4j.wml.STVAnchor;
 import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
@@ -163,6 +166,7 @@ public final class Docx4jTableApplier {
             );
             applyTableIndent(table, tableContent.getSettings().getIndent());
             applyCellSpacing(table, tableContent.getSettings().getCellSpacing());
+            applyTablePosition(table, tableContent.getSettings().getPosition());
         }
         
         applyColumns(table, tableContent.getColumns(),
@@ -371,6 +375,48 @@ public final class Docx4jTableApplier {
         tblInd.setType(TblWidth.TYPE_DXA);
 
         tblPr.setTblInd(tblInd);
+    }
+
+    /**
+     * Применяет вертикальное позиционирование плавающей таблицы (w:tblpPr).
+     *
+     * <p>Вертикальная координата переводится из пунктов в twips.
+     * Существующие атрибуты CTTblPPr сохраняются.</p>
+     */
+    private void applyTablePosition(Tbl table, TablePosition position) {
+        if (position == null) {
+            return;
+        }
+
+        ObjectFactory factory = Context.getWmlObjectFactory();
+
+        TblPr tblPr = table.getTblPr();
+        if (tblPr == null) {
+            tblPr = factory.createTblPr();
+            table.setTblPr(tblPr);
+        }
+
+        CTTblPPr tblpPr = tblPr.getTblpPr();
+        if (tblpPr == null) {
+            tblpPr = factory.createCTTblPPr();
+            tblPr.setTblpPr(tblpPr);
+        }
+
+        long verticalPositionDxa =
+                Docx4jUnitConverter.ptToDxa(position.getVerticalPositionPt());
+
+        tblpPr.setTblpY(BigInteger.valueOf(verticalPositionDxa));
+
+        STVAnchor anchor = switch (position.getRelativeVerticalPosition()) {
+            case PAGE -> STVAnchor.PAGE;
+            case MARGIN -> STVAnchor.MARGIN;
+            case TEXT -> STVAnchor.TEXT;
+        };
+
+        tblpPr.setVertAnchor(anchor);
+
+        // Числовая координата tblpY и позиция tblpYSpec взаимоисключающие.
+        tblpPr.setTblpYSpec(null);
     }
 
     private void applyCellSpacing(Tbl table, TableCellSpacing cellSpacing) {
