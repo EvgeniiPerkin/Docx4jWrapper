@@ -207,6 +207,22 @@ private static TableCellContent cell(String text) {
 `target/test-docs/table-width-cm-demo.docx` с таблицами обоих способов
 и тремя вариантами высоты строк.
 
+#### 5.3 Вертикальная позиция плавающей таблицы
+
+```java
+// Аналог VBA: .VerticalPosition = 660; .RelativeVerticalPosition = 1 (wdRelativeVerticalPositionPage)
+TableContent table = new TableBuilder()
+        .widthCm(10.0)
+        .verticalPositionPt(660, RelativeVerticalPosition.PAGE)
+        // → <w:tblpPr w:vertAnchor="page" w:tblpY="13200"/> (660 pt × 20 = 13200 twips)
+        .add(new TableRowBuilder().add(cell("Таблица")).build())
+        .build();
+```
+
+Точка привязки: `PAGE`, `MARGIN`, `TEXT` (`settings.enums.RelativeVerticalPosition`).
+`w:tblpPr` делает таблицу плавающей; координата в пунктах, конвертация в twips —
+в адаптере (`Docx4jUnitConverter.ptToDxa`).
+
 ### 6. Изображения (inline и floating)
 
 ```java
