@@ -21,6 +21,7 @@ import ru.dev.docx4j_wrapper.settings.TableBorders;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
+import ru.dev.docx4j_wrapper.settings.enums.RelativeVerticalPosition;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 @DisplayName("TableBuilder")
@@ -908,6 +909,40 @@ class TableBuilderTest {
                                 .build())
                         .build())
                 .build();
+    }
+
+    @Test
+    @DisplayName("verticalPositionPt сохраняет позиционирование")
+    void shouldKeepVerticalPosition() {
+        TableContent content = new TableBuilder()
+                .add(rowWithCells(1))
+                .verticalPositionPt(660, RelativeVerticalPosition.PAGE)
+                .build();
+
+        assertNotNull(content.getSettings().getPosition());
+        assertEquals(660.0,
+                content.getSettings().getPosition().getVerticalPositionPt());
+        assertEquals(RelativeVerticalPosition.PAGE,
+                content.getSettings().getPosition().getRelativeVerticalPosition());
+    }
+
+    @Test
+    @DisplayName("NaN в verticalPositionPt — IllegalArgumentException")
+    void shouldRejectNaNVerticalPosition() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new TableBuilder()
+                        .verticalPositionPt(Double.NaN,
+                                RelativeVerticalPosition.PAGE));
+    }
+
+    @Test
+    @DisplayName("Позиция не задана — getPosition() == null")
+    void shouldHaveNullPositionByDefault() {
+        TableContent content = new TableBuilder()
+                .add(rowWithCells(1))
+                .build();
+
+        assertNull(content.getSettings().getPosition());
     }
 
     private TableRowContent rowWithCells(int count) {
