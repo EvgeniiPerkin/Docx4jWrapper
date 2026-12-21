@@ -20,6 +20,7 @@ public class TableSettings {
     private final TableBorders tableBorders;
     private final BorderSize borderSize;
     private final BorderColor borderColor;
+    private final TablePosition position;
 
     public TableSettings(
             Double width,
@@ -89,6 +90,21 @@ public class TableSettings {
             BorderSize borderSize,
             BorderColor borderColor,
             Double widthCm) {
+        this(width, alignment, borders, indent, cellSpacing,
+                tableBorders, borderSize, borderColor, widthCm, null);
+    }
+
+    public TableSettings(
+            Double width,
+            TableAlignment alignment,
+            Boolean borders,
+            TableIndent indent,
+            TableCellSpacing cellSpacing,
+            TableBorders tableBorders,
+            BorderSize borderSize,
+            BorderColor borderColor,
+            Double widthCm,
+            TablePosition position) {
         this.width = width;
         this.widthCm = widthCm;
         this.alignment = alignment;
@@ -98,6 +114,7 @@ public class TableSettings {
         this.tableBorders = tableBorders;
         this.borderSize = borderSize;
         this.borderColor = borderColor;
+        this.position = position;
     }
 
     public Double getWidth() {
@@ -134,5 +151,9 @@ public class TableSettings {
 
     public BorderColor getBorderColor() {
         return borderColor;
+    }
+
+    public TablePosition getPosition() {
+        return position;
     }
 }

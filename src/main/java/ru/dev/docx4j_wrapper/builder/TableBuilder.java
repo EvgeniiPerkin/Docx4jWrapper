@@ -15,8 +15,10 @@ import ru.dev.docx4j_wrapper.settings.TableBorders;
 import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableColumnSettings;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
+import ru.dev.docx4j_wrapper.settings.TablePosition;
 import ru.dev.docx4j_wrapper.settings.TableSettings;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
+import ru.dev.docx4j_wrapper.settings.enums.RelativeVerticalPosition;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
 /**
@@ -35,6 +37,7 @@ public final class TableBuilder {
     private TableBorders tableBorders;
     private BorderSize borderSize;
     private BorderColor borderColor;
+    private TablePosition position;
 
     private final List<TableRowContent> rows = new ArrayList<>();
     private final List<TableColumnSettings> columns = new ArrayList<>();
@@ -162,6 +165,20 @@ public final class TableBuilder {
         return this;
     }
 
+    /**
+     * Задаёт вертикальное положение плавающей таблицы.
+     *
+     * @param points вертикальное смещение в пунктах
+     * @param relativePosition точка вертикальной привязки
+     */
+    public TableBuilder verticalPositionPt(
+            double points,
+            RelativeVerticalPosition relativePosition) {
+
+        this.position = new TablePosition(points, relativePosition);
+        return this;
+    }
+
     public TableBuilder column(double width) {
         if (width <= 0 || width > 100) {
             throw new IllegalArgumentException(
@@ -216,7 +233,8 @@ public final class TableBuilder {
                 tableBorders,
                 borderSize,
                 borderColor,
-                widthCm
+                widthCm,
+                position
         );
 
         return new TableContent(rows, settings, columns);

@@ -18,10 +18,12 @@ import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.CTHeight;
 import org.docx4j.wml.CTShd;
+import org.docx4j.wml.CTTblPPr;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
 import org.docx4j.wml.STBorder;
 import org.docx4j.wml.STHeightRule;
+import org.docx4j.wml.STVAnchor;
 import org.docx4j.wml.STVerticalJc;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.TblBorders;
@@ -53,6 +55,7 @@ import ru.dev.docx4j_wrapper.settings.TableCellSpacing;
 import ru.dev.docx4j_wrapper.settings.TableIndent;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.CellVerticalMerge;
+import ru.dev.docx4j_wrapper.settings.enums.RelativeVerticalPosition;
 import ru.dev.docx4j_wrapper.settings.enums.RowHeightRule;
 import ru.dev.docx4j_wrapper.settings.enums.TableAlignment;
 
@@ -1322,5 +1325,84 @@ class Docx4jTableApplierTest {
         assertNotNull(table.getTblPr());
         assertNotNull(table.getTblPr().getJc());
         assertEquals(expected, table.getTblPr().getJc().getVal());
+    }
+
+    @Test
+    @DisplayName("Позиция не задана — tblpPr отсутствует")
+    void shouldNotCreateTblPPrWhenPositionNotSet() {
+        TableContent content = new TableBuilder().build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        if (table.getTblPr() != null) {
+            assertNull(table.getTblPr().getTblpPr());
+        }
+    }
+
+    @Test
+    @DisplayName("vertAnchor=page, 660 pt -> tblpY=13200")
+    void shouldApplyVerticalPositionPage() {
+        TableContent content = new TableBuilder()
+                .verticalPositionPt(660, RelativeVerticalPosition.PAGE)
+                .build();
+
+        CTTblPPr tblpPr = applyAndGetTblPPr(content);
+
+        assertEquals(BigInteger.valueOf(13200), tblpPr.getTblpY());
+        assertEquals(STVAnchor.PAGE, tblpPr.getVertAnchor());
+        assertNull(tblpPr.getTblpYSpec());
+    }
+
+    @Test
+    @DisplayName("vertAnchor=margin, 0 pt -> tblpY=0")
+    void shouldApplyVerticalPositionMarginZero() {
+        TableContent content = new TableBuilder()
+                .verticalPositionPt(0, RelativeVerticalPosition.MARGIN)
+                .build();
+
+        CTTblPPr tblpPr = applyAndGetTblPPr(content);
+
+        assertEquals(BigInteger.valueOf(0), tblpPr.getTblpY());
+        assertEquals(STVAnchor.MARGIN, tblpPr.getVertAnchor());
+    }
+
+    @Test
+    @DisplayName("vertAnchor=text, -10 pt -> tblpY=-200")
+    void shouldApplyVerticalPositionTextNegative() {
+        TableContent content = new TableBuilder()
+                .verticalPositionPt(-10, RelativeVerticalPosition.TEXT)
+                .build();
+
+        CTTblPPr tblpPr = applyAndGetTblPPr(content);
+
+        assertEquals(BigInteger.valueOf(-200), tblpPr.getTblpY());
+        assertEquals(STVAnchor.TEXT, tblpPr.getVertAnchor());
+    }
+
+    @Test
+    @DisplayName("Существующие атрибуты tblpPr сохраняются")
+    void shouldPreserveExistingTblPPrAttributes() {
+        TableContent content = new TableBuilder()
+                .verticalPositionPt(10, RelativeVerticalPosition.PAGE)
+                .build();
+
+        Tbl table = new Docx4jTableApplier().apply(content);
+        assertNotNull(table.getTblPr());
+        CTTblPPr tblpPr = table.getTblPr().getTblpPr();
+        assertNotNull(tblpPr);
+
+        tblpPr.setLeftFromText(BigInteger.valueOf(50));
+
+        // Повторное применение не должно затирать левосторонний отступ.
+        new Docx4jTableApplier().apply(content);
+        assertEquals(BigInteger.valueOf(50), tblpPr.getLeftFromText());
+    }
+
+    private CTTblPPr applyAndGetTblPPr(TableContent content) {
+        Tbl table = new Docx4jTableApplier().apply(content);
+
+        assertNotNull(table.getTblPr());
+        assertNotNull(table.getTblPr().getTblpPr());
+        return table.getTblPr().getTblpPr();
     }
 }
