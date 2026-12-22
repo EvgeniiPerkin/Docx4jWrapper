@@ -4,6 +4,8 @@ import java.math.BigInteger;
 
 import org.docx4j.jaxb.Context;
 import org.docx4j.wml.BooleanDefaultTrue;
+import org.docx4j.wml.Br;
+import org.docx4j.wml.STBrType;
 import org.docx4j.wml.Jc;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.ObjectFactory;
@@ -16,6 +18,7 @@ import org.docx4j.wml.Text;
 
 import ru.dev.docx4j_wrapper.content.HyperlinkContent;
 import ru.dev.docx4j_wrapper.content.InlineImage;
+import ru.dev.docx4j_wrapper.content.PageBreakRun;
 import ru.dev.docx4j_wrapper.content.PageNumberRun;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
@@ -140,6 +143,8 @@ public final class Docx4jParagraphApplier {
             } else if (element instanceof HyperlinkContent hyperlink) {
                 paragraph.getContent().add(
                         applyHyperlink(hyperlink, targetPart));
+            } else if (element instanceof PageBreakRun) {
+                paragraph.getContent().add(applyPageBreakRun());
             }
         }
 
@@ -297,6 +302,20 @@ public final class Docx4jParagraphApplier {
             styleApplier.applyTextStyle(pageNumberRun.getStyle(), rPr);
         }
         return Docx4jPageNumberFieldFactory.createPageNumberRun(rPr);
+    }
+
+    /**
+     * Создаёт run с разрывом страницы: {@code w:r > w:br} с типом
+     * {@code page}. Форматирование и параметры разрыву не требуются.
+     */
+    private R applyPageBreakRun() {
+        R run = factory.createR();
+
+        Br br = factory.createBr();
+        br.setType(STBrType.PAGE);
+        run.getContent().add(br);
+
+        return run;
     }
 
     private R applyTextRun(TextRun textRun) {
