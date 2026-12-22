@@ -408,7 +408,26 @@ new ParagraphBuilder()
         .build();                                 // lineSpacingAtLeast(pt)
 ```
 
-### 14. Валидация макета
+### 14. Разрыв страницы
+
+```java
+new ParagraphBuilder()
+        .text("Конец первой страницы")
+        .addPageBreak()                          // w:br type="page"
+        .text("Начало второй страницы")
+        .build();
+```
+
+Разрыв — обычный элемент текстового потока абзаца (`PageBreakRun`):
+порядок элементов сохраняется, разрыв работает также внутри ячеек таблиц
+и колонтитулов. Новый секцию не создаёт и параметры страницы не меняет —
+для смены настроек страницы на новой странице используйте разрыв секции
+(`SectionBuilder.sectionBreak(SectionBreak.NEXT_PAGE)`).
+
+Визуальный пример: `mvn test -Dtest=PageBreakRoundTripTest` создаёт
+`target/test-docs/page-break.docx`.
+
+### 15. Валидация макета
 
 ```java
 List<SectionSettings> sections = builder.getSections();
