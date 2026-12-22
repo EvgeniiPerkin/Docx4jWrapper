@@ -206,10 +206,11 @@ public final class DocumentBuilder {
 
     /**
      * Применяет документ к контексту: проверяет реестр стилей,
-     * регистрирует стили в {@code styles.xml}.
+     * применяет язык документа (если задан), регистрирует стили
+     * в {@code styles.xml}.
      *
      * <p>Содержимое применяется ранее, через {@link #content()},
-     * поэтому порядок этапов такой: валидация → регистрация стилей.
+     * поэтому порядок этапов такой: валидация → язык → регистрация стилей.
      * Ссылки абзацев на стили ({@code w:pStyle}) проставляются
      * при применении содержимого по живому виду реестра.</p>
      *
@@ -217,6 +218,12 @@ public final class DocumentBuilder {
      */
     public void apply() {
         validateStyles();
+
+        if (language != null) {
+            new ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jLanguageApplier()
+                    .apply(language, context);
+        }
+
         new ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jStyleRegistryApplier()
                 .applyStyles(styles, context);
     }
