@@ -14,6 +14,7 @@ import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jUnitConverter;
 import ru.dev.docx4j_wrapper.content.ImageContent;
 import ru.dev.docx4j_wrapper.content.InlineImage;
 import ru.dev.docx4j_wrapper.content.HyperlinkContent;
+import ru.dev.docx4j_wrapper.content.PageBreakRun;
 import ru.dev.docx4j_wrapper.content.PageNumberRun;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
@@ -274,6 +275,19 @@ public final class ParagraphBuilder {
      */
     public ParagraphBuilder addPageNumber(TextStyle style) {
         elements.add(new PageNumberRun(style));
+        return this;
+    }
+
+    /**
+     * Добавляет разрыв страницы в общую последовательность элементов.
+     *
+     * <p>При применении создаётся run {@code w:r} с элементом
+     * {@code w:br type="page"}: содержимое после разрыва
+     * отображается на следующей странице. Разрыв не создаёт новую
+     * секцию (см. {@link ru.dev.docx4j_wrapper.settings.enums.SectionBreak}).</p>
+     */
+    public ParagraphBuilder addPageBreak() {
+        elements.add(new PageBreakRun());
         return this;
     }
 
