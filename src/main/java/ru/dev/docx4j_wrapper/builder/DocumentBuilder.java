@@ -12,6 +12,7 @@ import java.util.Set;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jDocumentWiring;
 import ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jSectionApplier;
 import ru.dev.docx4j_wrapper.core.DocumentContext;
+import ru.dev.docx4j_wrapper.settings.DocumentLanguage;
 import ru.dev.docx4j_wrapper.settings.ParagraphStyle;
 import ru.dev.docx4j_wrapper.settings.SectionSettings;
 import ru.dev.docx4j_wrapper.settings.enums.StyleType;
@@ -36,6 +37,9 @@ public final class DocumentBuilder {
 
     private final List<ParagraphStyle> styles = new ArrayList<>();
     private final Map<String, ParagraphStyle> stylesById = new LinkedHashMap<>();
+
+    // null, если язык документа не задан — docDefaults остаётся без изменений
+    private DocumentLanguage language;
 
     public DocumentBuilder(DocumentContext context) {
         this.context = Objects.requireNonNull(
@@ -116,6 +120,30 @@ public final class DocumentBuilder {
     }
 
     /**
+     * Задаёт язык документа для проверки правописания ({@code w:lang}
+     * в {@code docDefaults} {@code styles.xml}).
+     *
+     * <p>Язык применяется при {@link #apply()}; до применения в документ
+     * не попадает. Если язык не задавать, {@code docDefaults} остаются
+     * такими, как создал docx4j (по умолчанию {@code en-US}).</p>
+     *
+     * @param language описание языка; {@code null} запрещён
+     * @return этот билдер (fluent-цепочка)
+     */
+    public DocumentBuilder language(DocumentLanguage language) {
+        this.language = Objects.requireNonNull(
+                language, "DocumentLanguage must not be null");
+        return this;
+    }
+
+    /**
+     * Возвращает заданный язык документа или {@code null}, если не задан.
+     */
+    public DocumentLanguage getLanguage() {
+        return language;
+    }
+
+    /**
      * Регистрирует именованный стиль в контексте документа.
      *
      * <p>Стили можно регистрировать в любом порядке: ссылки {@code basedOn}
@@ -178,10 +206,11 @@ public final class DocumentBuilder {
 
     /**
      * Применяет документ к контексту: проверяет реестр стилей,
-     * регистрирует стили в {@code styles.xml}.
+     * применяет язык документа (если задан), регистрирует стили
+     * в {@code styles.xml}.
      *
      * <p>Содержимое применяется ранее, через {@link #content()},
-     * поэтому порядок этапов такой: валидация → регистрация стилей.
+     * поэтому порядок этапов такой: валидация → язык → регистрация стилей.
      * Ссылки абзацев на стили ({@code w:pStyle}) проставляются
      * при применении содержимого по живому виду реестра.</p>
      *
@@ -189,6 +218,12 @@ public final class DocumentBuilder {
      */
     public void apply() {
         validateStyles();
+
+        if (language != null) {
+            new ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jLanguageApplier()
+                    .apply(language, context);
+        }
+
         new ru.dev.docx4j_wrapper.adapter.docx4j.Docx4jStyleRegistryApplier()
                 .applyStyles(styles, context);
     }
