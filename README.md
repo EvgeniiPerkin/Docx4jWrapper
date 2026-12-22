@@ -438,6 +438,40 @@ if (!result.isValid()) {
 }
 ```
 
+### 16. Язык документа (правописание)
+
+```java
+DocumentContext context = DocumentFactory.create();
+DocumentBuilder builder = new DocumentBuilder(context);
+
+// Язык проверки правописания — BCP-47-тег; применяется к w:lang
+// в docDefaults styles.xml и покрывает весь документ:
+// абзацы, таблицы, колонтитулы
+builder.language(new DocumentLanguage("ru-RU"));
+
+builder.content()
+        .add(new ParagraphBuilder().text("Текст на русском").build());
+
+builder.apply();
+context.getWordPackage().save(new File("output.docx"));
+```
+
+Без `language()` в `docDefaults` остаётся `en-US` (значение по умолчанию
+из стилей docx4j), и Word проверяет русский текст по английскому словарю —
+слова подчёркиваются красным. Язык можно задать явно и для другого языка:
+
+```java
+builder.language(new DocumentLanguage("en-US"));
+
+// Полный вариант: основной тег + слоты восточноазиатского
+// и bidi-направления (nullable = «не задано», не изменяются)
+builder.language(new DocumentLanguage("ru-RU", "zh-CN", "ar-SA"));
+```
+
+Пустой или `null`-тег языка — `IllegalArgumentException` /
+`NullPointerException` соответственно. Проверка языка в Word требует
+установленных в Office средств проверки соответствующего языка.
+
 ## Тесты и разработка
 
 ```bash
