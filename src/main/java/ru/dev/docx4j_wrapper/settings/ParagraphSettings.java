@@ -1,6 +1,9 @@
 package ru.dev.docx4j_wrapper.settings;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 
@@ -8,7 +11,8 @@ import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
  * Настройки абзаца.
  *
  * <p>Выравнивание, отступы и интервалы (twips, 1/20 пункта), keepNext,
- * ссылка на нумерацию и {@code styleId} именованного абзацного стиля.</p>
+ * ссылка на нумерация, {@code styleId} именованного абзацного стиля,
+ * межстрочный интервал и табуляторы.</p>
  */
 public class ParagraphSettings {
     
@@ -22,6 +26,7 @@ public class ParagraphSettings {
     private final NumberingReference numbering;
     private final String styleId;
     private final LineSpacing lineSpacing;
+    private final List<TabStop> tabStops;
 
     public ParagraphSettings(
             ParagraphAlignment alignment,
@@ -73,6 +78,23 @@ public class ParagraphSettings {
             NumberingReference numbering,
             String styleId,
             LineSpacing lineSpacing) {
+        this(alignment, leftIndent, rightIndent, firstLineIndent,
+                spacingBefore, spacingAfter, keepNext, numbering, styleId,
+                lineSpacing, null);
+    }
+
+    public ParagraphSettings(
+            ParagraphAlignment alignment,
+            BigInteger leftIndent,
+            BigInteger rightIndent,
+            BigInteger firstLineIndent,
+            BigInteger spacingBefore,
+            BigInteger spacingAfter,
+            Boolean keepNext,
+            NumberingReference numbering,
+            String styleId,
+            LineSpacing lineSpacing,
+            List<TabStop> tabStops) {
 
         this.alignment = alignment;
         this.leftIndent = leftIndent;
@@ -84,6 +106,20 @@ public class ParagraphSettings {
         this.numbering = numbering;
         this.styleId = styleId;
         this.lineSpacing = lineSpacing;
+
+        if (tabStops == null) {
+            this.tabStops = null;
+        } else {
+            // Цикл вместо contains(null): неизменяемые List.of
+            // бросают NPE на contains(null).
+            for (TabStop tabStop : tabStops) {
+                if (tabStop == null) {
+                    throw new IllegalArgumentException(
+                            "Tab stops must not contain null elements");
+                }
+            }
+            this.tabStops = Collections.unmodifiableList(new ArrayList<>(tabStops));
+        }
     }
 
     public ParagraphAlignment getAlignment() {
@@ -132,5 +168,13 @@ public class ParagraphSettings {
      */
     public LineSpacing getLineSpacing() {
         return lineSpacing;
+    }
+
+    /**
+     * @return табуляторы абзаца ({@code w:tabs});
+     *         {@code null} — табуляторы не заданы
+     */
+    public List<TabStop> getTabStops() {
+        return tabStops;
     }
 }
