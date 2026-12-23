@@ -18,15 +18,18 @@ import ru.dev.docx4j_wrapper.content.PageBreakRun;
 import ru.dev.docx4j_wrapper.content.PageNumberRun;
 import ru.dev.docx4j_wrapper.content.ParagraphContent;
 import ru.dev.docx4j_wrapper.content.ParagraphContentElement;
+import ru.dev.docx4j_wrapper.content.TabRun;
 import ru.dev.docx4j_wrapper.content.TextRun;
 import ru.dev.docx4j_wrapper.content.markup.TextMarkupParser;
 import ru.dev.docx4j_wrapper.settings.LineSpacing;
 import ru.dev.docx4j_wrapper.settings.NumberingReference;
 import ru.dev.docx4j_wrapper.settings.ParagraphSettings;
+import ru.dev.docx4j_wrapper.settings.TabStop;
 import ru.dev.docx4j_wrapper.settings.TextStyle;
 import ru.dev.docx4j_wrapper.settings.enums.ImagePlacement;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
 import ru.dev.docx4j_wrapper.settings.enums.SpecialCharacter;
+import ru.dev.docx4j_wrapper.settings.enums.TabAlignment;
 
 /*
     Пример использования:
@@ -54,7 +57,8 @@ import ru.dev.docx4j_wrapper.settings.enums.SpecialCharacter;
  * Флюентный билдер абзаца {@code ParagraphContent}.
  *
  * <p>Текст и стили, изображения, поля номера страницы, гиперссылки,
- * разметка {@code textMarkup}, выравнивание, отступы, интервалы,
+ * разметка {@code textMarkup}, табуляторы ({@code tabStop}/{@code addTab}),
+ * выравнивание, отступы, интервалы,
  * keepNext и ссылки на нумерацию/стили.</p>
  */
 public final class ParagraphBuilder {
@@ -71,6 +75,7 @@ public final class ParagraphBuilder {
     private NumberingReference numbering;
     private String styleId;
     private LineSpacing lineSpacing;
+    private final List<TabStop> tabStops = new ArrayList<>();
 
     /**
      * Добавляет текст без индивидуального форматирования.
@@ -323,6 +328,71 @@ public final class ParagraphBuilder {
         return this;
     }
 
+    /**
+     * Добавляет run с символом табуляции ({@code w:r > w:tab}) в общую
+     * последовательность элементов абзаца.
+     *
+     * <p>Позиция сдвига задаётся табуляторами абзаца
+     * ({@link #tabStop(BigInteger, TabAlignment)}); без табуляторов
+     * символ табуляции сдвигает текст к позициям по умолчанию
+     * (наследуемым из стиля).</p>
+     */
+    public ParagraphBuilder addTab() {
+        return addTab(null);
+    }
+
+    /**
+     * Добавляет run с символом табуляции и индивидуальным
+     * форматированием.
+     *
+     * <p>Подчёркнутый tab-run (например, {@code underline(true)})
+     * даёт сплошную подчёркнутую линию до табулятора — канонический
+     * способ оформить строку «текст ———— текст» на всю ширину.</p>
+     *
+     * @param style форматирование run'а; {@code null} — «не задано»
+     */
+    public ParagraphBuilder addTab(TextStyle style) {
+        elements.add(new TabRun(style));
+        return this;
+    }
+
+    /**
+     * Добавляет табулятор абзаца ({@code w:tabs/w:tab}).
+     *
+     * <p>Позиция задаётся в twips (1/20 пункта) — расстояние от
+     * левого края текстовой области абзаца. Табуляторы обязаны
+     * задаваться в порядке строгого возрастания позиций.</p>
+     *
+     * @throws IllegalArgumentException если позиция не больше нуля
+     *         (см. {@link TabStop}) или нарушен порядок возрастания
+     */
+    public ParagraphBuilder tabStop(BigInteger positionTwips, TabAlignment alignment) {
+        TabStop tabStop = new TabStop(positionTwips, alignment);
+
+        if (!tabStops.isEmpty()
+                && tabStops.get(tabStops.size() - 1)
+                        .getPosition().compareTo(tabStop.getPosition()) >= 0) {
+            throw new IllegalArgumentException(
+                    "Tab stop positions must be in strictly increasing order");
+        }
+
+        tabStops.add(tabStop);
+        return this;
+    }
+
+    /**
+     * Добавляет табулятор абзаца с позицией в сантиметрах
+     * (конвертация в twips через
+     * {@code Docx4jUnitConverter.cmToDxa}).
+     *
+     * @throws IllegalArgumentException если позиция не больше нуля
+     *         или нарушен порядок возрастания
+     */
+    public ParagraphBuilder tabStopCm(double positionCm, TabAlignment alignment) {
+        return tabStop(BigInteger.valueOf(Docx4jUnitConverter.cmToDxa(positionCm)),
+                alignment);
+    }
+
     public ParagraphBuilder alignment(ParagraphAlignment alignment) {
         this.alignment = Objects.requireNonNull(
                 alignment, "Alignment must not be null");
@@ -439,7 +509,8 @@ public final class ParagraphBuilder {
             keepNext,
             numbering,
             styleId,
-            lineSpacing
+            lineSpacing,
+            tabStops.isEmpty() ? null : List.copyOf(tabStops)
         );
 
         return ParagraphContent.of(elements, settings);

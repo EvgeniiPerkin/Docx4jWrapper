@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import ru.dev.docx4j_wrapper.settings.enums.NumberingFormat;
 import ru.dev.docx4j_wrapper.settings.enums.ParagraphAlignment;
+import ru.dev.docx4j_wrapper.settings.enums.TabAlignment;
 
 @DisplayName("ParagraphSettings тесты")
 public class ParagraphSettingsTest {
@@ -151,6 +152,75 @@ public class ParagraphSettingsTest {
                 createNumberingReference());
 
         assertNull(settings.getStyleId());
+    }
+
+    // =====================================================================
+    // 6. tabStops
+    // =====================================================================
+
+    @Test
+    @DisplayName("Конструктор с tabStops сохраняет список табуляторов")
+    void tabStopsConstructor_storesTabStops() {
+        List<TabStop> tabStops = List.of(
+                new TabStop(BigInteger.valueOf(4000), TabAlignment.LEFT),
+                new TabStop(BigInteger.valueOf(9350), TabAlignment.RIGHT));
+
+        ParagraphSettings settings = new ParagraphSettings(
+                null, null, null, null, null, null, null, null, null, null,
+                tabStops);
+
+        assertEquals(2, settings.getTabStops().size());
+        assertEquals(tabStops.get(0), settings.getTabStops().get(0));
+        assertEquals(tabStops.get(1), settings.getTabStops().get(1));
+    }
+
+    @Test
+    @DisplayName("Старые конструкторы дают tabStops == null")
+    void oldConstructors_giveNullTabStops() {
+        ParagraphSettings seven = new ParagraphSettings(
+                ParagraphAlignment.LEFT, null, null, null, null, null, null);
+        ParagraphSettings ten = new ParagraphSettings(
+                null, null, null, null, null, null, null, null, null, null);
+
+        assertNull(seven.getTabStops());
+        assertNull(ten.getTabStops());
+    }
+
+    @Test
+    @DisplayName("Пустой список tabStops сохраняется как пустой, а не null")
+    void emptyTabStops_storedAsEmpty() {
+        ParagraphSettings settings = new ParagraphSettings(
+                null, null, null, null, null, null, null, null, null, null,
+                List.of());
+
+        assertNotNull(settings.getTabStops());
+        assertEquals(0, settings.getTabStops().size());
+    }
+
+    @Test
+    @DisplayName("Список tabStops защищён от изменений и null-элементов")
+    void tabStops_areUnmodifiableAndRejectNulls() {
+        List<TabStop> source = new java.util.ArrayList<>(List.of(
+                new TabStop(BigInteger.valueOf(4000), TabAlignment.LEFT)));
+
+        ParagraphSettings settings = new ParagraphSettings(
+                null, null, null, null, null, null, null, null, null, null,
+                source);
+
+        // Результат build/конструктора — снимок: изменение источника не влияет.
+        source.clear();
+        assertEquals(1, settings.getTabStops().size());
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> settings.getTabStops().add(
+                        new TabStop(BigInteger.ONE, TabAlignment.LEFT)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new ParagraphSettings(
+                        null, null, null, null, null, null, null, null,
+                        null, null, java.util.Arrays.asList(
+                                new TabStop(BigInteger.ONE, TabAlignment.LEFT),
+                                null)));
     }
 
     // =====================================================================
