@@ -408,7 +408,38 @@ new ParagraphBuilder()
         .build();                                 // lineSpacingAtLeast(pt)
 ```
 
-### 14. Разрыв страницы
+### 14. Табуляторы абзаца (`w:tabs`)
+
+Канонический способ оформить строку «текст ———— текст» с подчёркиванием
+на всю ширину (подписи, «должность ———— ФИО»): **правый табулятор** на
+позиции правого края текста + **подчёркнутый tab-run**. Word растягивает
+область табуляции до позиции табулятора и подчёркивает её — линия
+автоматически адаптируется к полям страницы и длине значений.
+
+```java
+// A4 (21 см) с полями по 2 см: ширина текстовой области = 21 − 2 − 2 = 17 см
+new ParagraphBuilder()
+        .tabStopCm(17.0, TabAlignment.RIGHT)   // правый табулятор; есть и tabStop(twips, …)
+        .text("Начальник отдела")
+        .addTab(new TextStyleBuilder().underline().build()) // подчёркнутый \t
+        .text("Перкин В.В.")
+        .build();
+```
+
+В DOCX это `w:pPr/w:tabs/w:tab` (`w:val="right"`, `w:pos` в twips) и run
+`w:r` с `w:rPr` (`w:u`) и `w:tab`. Правила:
+
+- позиция — в twips (`tabStop`) или см (`tabStopCm`), строго больше нуля
+  (`IllegalArgumentException`);
+- табуляторы задаются в порядке строгого возрастания позиций —
+  иначе `IllegalArgumentException`;
+- поддерживаются все выравнивания `TabAlignment`: `LEFT`, `CENTER`, `RIGHT`;
+- `addTab()` без стиля — обычный символ табуляции без оформления.
+
+Визуальный пример: `mvn test -Dtest=TabStopsRoundTripTest` создаёт
+`target/test-docs/tab-stops.docx`.
+
+### 15. Разрыв страницы
 
 ```java
 new ParagraphBuilder()
@@ -427,7 +458,7 @@ new ParagraphBuilder()
 Визуальный пример: `mvn test -Dtest=PageBreakRoundTripTest` создаёт
 `target/test-docs/page-break.docx`.
 
-### 15. Валидация макета
+### 16. Валидация макета
 
 ```java
 List<SectionSettings> sections = builder.getSections();
@@ -438,7 +469,7 @@ if (!result.isValid()) {
 }
 ```
 
-### 16. Язык документа (правописание)
+### 17. Язык документа (правописание)
 
 ```java
 DocumentContext context = DocumentFactory.create();
