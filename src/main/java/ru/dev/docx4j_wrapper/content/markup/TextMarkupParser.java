@@ -34,9 +34,13 @@ import ru.dev.docx4j_wrapper.settings.enums.TextVerticalAlignment;
  * <tr><td>{@code {+sup}…{/sup}}</td><td>верхний индекс</td></tr>
  * <tr><td>{@code {+color=RRGGBB}…{/color}}</td><td>цвет текста</td></tr>
  * <tr><td>{@code {+size=NN}…{/size}}</td><td>размер шрифта (пункты)</td></tr>
- * <tr><td>{@code {nbsp}}, {@code {mdash}}, {@code {ndash}},
+ * <tr><td>{@code {nbsp}}, {@code {nbhyph}}, {@code {mdash}}, {@code {ndash}},
  *     {@code {ensp}}, {@code {emsp}}, {@code {thinsp}}</td>
- *     <td>специальные символы</td></tr>
+ *     <td>специальные символы (именованные ключи)</td></tr>
+ * <tr><td>{@code {u+XXXX}}</td>
+ *     <td>юникод-символ по code point: 1–6 HEX-цифр
+ *     (например, {@code {u+00AD}} — мягкий перенос, {@code {u+1F600}} —
+ *     символ вне BMP)</td></tr>
  * <tr><td>{@code {{}} и {}}}</td><td>литеральные {@code &#123;} и {@code &#125;}</td></tr>
  * </table>
  *
@@ -55,11 +59,23 @@ import ru.dev.docx4j_wrapper.settings.enums.TextVerticalAlignment;
  * стека), неверный цвет или размер, неизвестная конструкция в фигурных
  * скобках. Молчаливое игнорирование неизвестной разметки не
  * предусмотрено.</p>
+ *
+ * <h2>Юникод-escape {u+XXXX}</h2>
+ *
+ * <p>Конструкция {@code {u+XXXX}} (префикс {@code u+} или {@code U+},
+ * 1–6 шестнадцатеричных цифр) вставляет символ по code point —
+ * любой печатный символ Юникода, включая не входящий в
+ * {@link SpecialCharacter} (мягкий перенос U+00AD, ZWSP U+200B и т.п.).
+ * Допустимый диапазон — {@code 0x20–0x10FFFF}: управляющие символы
+ * и суррогаты отклоняются. Именованные ключи остаются предпочтительным
+ * путём для часто используемых символов; {@code {u+…}} — escape для
+ * редких.</p>
  */
 public final class TextMarkupParser {
 
     private static final Map<String, SpecialCharacter> SPECIALS = Map.of(
             "nbsp", SpecialCharacter.NON_BREAKING_SPACE,
+            "nbhyph", SpecialCharacter.NON_BREAKING_HYPHEN,
             "mdash", SpecialCharacter.EM_DASH,
             "ndash", SpecialCharacter.EN_DASH,
             "ensp", SpecialCharacter.EN_SPACE,
@@ -139,6 +155,11 @@ public final class TextMarkupParser {
                     openTags.pop();
                     styles.pop();
                     current = mergeAll(styles);
+                } else if (body.startsWith("u+") || body.startsWith("U+")) {
+                    int codePoint = parseUnicodeEscape(body, i);
+                    flush(result, text, current);
+                    result.add(new TextRun(
+                            new String(Character.toChars(codePoint)), null));
                 } else {
                     SpecialCharacter special = SPECIALS.get(body);
                     if (special == null) {
@@ -178,6 +199,39 @@ public final class TextMarkupParser {
 
         flush(result, text, current);
         return List.copyOf(result);
+    }
+
+    /**
+     * Разбирает юникод-escape {@code {u+XXXX}}: префикс {@code u+}/{@code U+}
+     * и 1–6 HEX-цифр.
+     *
+     * <p>Допустимый диапазон code point — {@code 0x20–0x10FFFF}
+     * (печатные символы, включая символы вне BMP). Управляющие символы
+     * и surrogates отклоняются: Word не отображает их в тексте.
+     * Символы {@code U+2028}/{@code U+2029} (LINE/PARAGRAPH_SEPARATOR)
+     * синтаксически допустимы, но их поведение в Word зависит от
+     * версии редактора (см. Javadoc {@link SpecialCharacter}).</p>
+     *
+     * @param body     тело конструкции без фигурных скобок (например, {@code u+2011})
+     * @param position позиция конструкции во входной строке (для сообщения об ошибке)
+     * @return code point символа
+     * @throws IllegalArgumentException некорректный HEX или символ вне диапазона
+     */
+    private static int parseUnicodeEscape(String body, int position) {
+        String hex = body.substring(2);
+        if (!hex.matches("[0-9A-Fa-f]{1,6}")) {
+            throw new IllegalArgumentException(
+                    "Неверная юникод-конструкция {" + body
+                            + "}, ожидается u+HEX (1–6 шестнадцатеричных цифр),"
+                            + " позиция " + position);
+        }
+        int codePoint = Integer.parseInt(hex, 16);
+        if (codePoint < 0x20 || codePoint > 0x10FFFF) {
+            throw new IllegalArgumentException(
+                    "Юникод-символ {" + body + "} вне диапазона"
+                            + " 0x20–0x10FFFF, позиция " + position);
+        }
+        return codePoint;
     }
 
     private static void flush(

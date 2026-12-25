@@ -170,9 +170,10 @@ class TextMarkupParserTest {
     class SpecialCharacters {
 
         @Test
-        @DisplayName("все шесть синонимов разбираются")
+        @DisplayName("все семь именованных символов разбираются")
         void allSynonyms() {
             assertEquals("\u00A0", parser.parse("{nbsp}").get(0).getText());
+            assertEquals("\u2011", parser.parse("{nbhyph}").get(0).getText());
             assertEquals("\u2014", parser.parse("{mdash}").get(0).getText());
             assertEquals("\u2013", parser.parse("{ndash}").get(0).getText());
             assertEquals("\u2002", parser.parse("{ensp}").get(0).getText());
@@ -181,9 +182,132 @@ class TextMarkupParserTest {
         }
 
         @Test
+        @DisplayName("{nbhyph} встраивается в текст как отдельный run")
+        void nbhyphInText() {
+            // Спецсимволы всегда отдельный run: соседние фрагменты не объединяются.
+            List<TextRun> runs = parser.parse("Кто{nbhyph}то");
+            assertEquals(3, runs.size());
+            assertEquals("Кто", runs.get(0).getText());
+            assertEquals("\u2011", runs.get(1).getText());
+            assertEquals("то", runs.get(2).getText());
+        }
+
+        @Test
         @DisplayName("спецсимвол получает style null")
         void specialStyleNull() {
             assertNull(parser.parse("{nbsp}").get(0).getStyle());
+            assertNull(parser.parse("{nbhyph}").get(0).getStyle());
+        }
+    }
+
+    @Nested
+    @DisplayName("юникод-escape {u+XXXX}")
+    class UnicodeEscape {
+
+        @Test
+        @DisplayName("{u+2011} → неразрывный дефис (эквивалент {nbhyph})")
+        void nbhyphByCodePoint() {
+            assertEquals("\u2011", parser.parse("{u+2011}").get(0).getText());
+            assertEquals(parser.parse("{nbhyph}").get(0).getText(),
+                    parser.parse("{u+2011}").get(0).getText());
+        }
+
+        @Test
+        @DisplayName("символы вне SpecialCharacter: мягкий перенос, ZWSP")
+        void symbolsAbsentFromEnum() {
+            assertEquals("\u00AD", parser.parse("{u+00AD}").get(0).getText());
+            assertEquals("\u200B", parser.parse("{u+200B}").get(0).getText());
+        }
+
+        @Test
+        @DisplayName("символы вне BMP: {u+1F600} → суррогатная пара")
+        void nonBmpCodePoint() {
+            String text = parser.parse("{u+1F600}").get(0).getText();
+            assertEquals(2, text.length());
+            assertEquals(0x1F600, text.codePointAt(0));
+        }
+
+        @Test
+        @DisplayName("короткий HEX и префикс U+ в верхнем регистре")
+        void shortHexAndUpperCasePrefix() {
+            assertEquals("\u00A0", parser.parse("{u+a0}").get(0).getText());
+            assertEquals("\u00A0", parser.parse("{U+A0}").get(0).getText());
+            assertEquals("\u00AD", parser.parse("{U+00AD}").get(0).getText());
+        }
+
+        @Test
+        @DisplayName("escape встраивается в текст отдельными run'ами, style null")
+        void escapeInTextAndStyleNull() {
+            List<TextRun> runs = parser.parse("сло{u+00AD}во {u+00A0}мир");
+            assertEquals(5, runs.size());
+            assertEquals("сло", runs.get(0).getText());
+            assertEquals("\u00AD", runs.get(1).getText());
+            assertEquals("во ", runs.get(2).getText());
+            assertEquals("\u00A0", runs.get(3).getText());
+            assertEquals("мир", runs.get(4).getText());
+            assertNull(runs.get(1).getStyle());
+            assertNull(runs.get(3).getStyle());
+        }
+
+        @Test
+        @DisplayName("границы диапазона 0x20 и 0x10FFFF допустимы")
+        void rangeBoundaries() {
+            assertEquals(" ", parser.parse("{u+20}").get(0).getText());
+            String max = parser.parse("{u+10FFFF}").get(0).getText();
+            assertEquals(0x10FFFF, max.codePointAt(0));
+        }
+
+        @Test
+        @DisplayName("LINE_SEPARATOR через escape синтаксически допустим")
+        void lineSeparatorAllowed() {
+            assertEquals("\u2028", parser.parse("{u+2028}").get(0).getText());
+        }
+
+        @Test
+        @DisplayName("{u+} без цифр — ошибка")
+        void emptyHex() {
+            IllegalArgumentException e = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> parser.parse("{u+}"));
+            assertTrue(e.getMessage().contains("u+HEX"));
+        }
+
+        @Test
+        @DisplayName("некорректные HEX-цифры — ошибка")
+        void invalidHexDigits() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> parser.parse("{u+ZZZZ}"));
+            assertThrows(IllegalArgumentException.class,
+                    () -> parser.parse("{u+20G1}"));
+        }
+
+        @Test
+        @DisplayName("более 6 HEX-цифр — ошибка")
+        void tooManyHexDigits() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> parser.parse("{u+110000}"));
+        }
+
+        @Test
+        @DisplayName("символ ниже 0x20 (управляющий) — ошибка")
+        void belowMinRange() {
+            IllegalArgumentException e = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> parser.parse("{u+0000}"));
+            assertTrue(e.getMessage().contains("диапазона"));
+            assertThrows(IllegalArgumentException.class,
+                    () -> parser.parse("{u+0009}"));
+            assertThrows(IllegalArgumentException.class,
+                    () -> parser.parse("{u+1F}"));
+        }
+
+        @Test
+        @DisplayName("символ выше 0x10FFFF — ошибка")
+        void aboveMaxRange() {
+            IllegalArgumentException e = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> parser.parse("{u+110000}"));
+            assertTrue(e.getMessage().contains("диапазона"));
         }
     }
 
