@@ -223,6 +223,44 @@ TableContent table = new TableBuilder()
 `w:tblpPr` делает таблицу плавающей; координата в пунктах, конвертация в twips —
 в адаптере (`Docx4jUnitConverter.ptToDxa`).
 
+#### 5.4 Объединение ячеек, отступы и вертикальное выравнивание
+
+```java
+import java.math.BigInteger;
+
+// Заголовок на две колонки (w:gridSpan)
+new TableCellBuilder()
+        .add(new ParagraphBuilder().text("Итого").build())
+        .columnSpan(2)                        // → w:gridSpan
+        .backgroundColor("EEEEEE")
+        .build();
+
+// Вертикальное объединение: RESTART — начало, CONTINUE — продолжение
+// (цепочки валидируются в TableBuilder.build())
+new TableCellBuilder()
+        .verticalMerge(CellVerticalMerge.RESTART)
+        .verticalAlignment(CellVerticalAlignment.CENTER)
+        .add(new ParagraphBuilder().text("Объединено по вертикали").build())
+        .build();
+// в следующей строке на той же позиции:
+new TableCellBuilder()
+        .verticalMerge(CellVerticalMerge.CONTINUE)
+        .build();
+
+// Индивидуальные отступы ячейки в twips (1/20 пункта): top, right, bottom, left
+new TableCellBuilder()
+        .margins(new CellMargins(
+                BigInteger.valueOf(57),   // ~1 мм сверху
+                BigInteger.valueOf(113),  // ~2 мм справа
+                BigInteger.valueOf(57),
+                BigInteger.valueOf(113)))
+        .add(new ParagraphBuilder().text("С отступами").build())
+        .build();
+```
+
+Вертикальное объединение `CONTINUE` обязано иметь «донора» `RESTART`/`CONTINUE`
+в предыдущей строке с тем же `columnSpan`, иначе `IllegalStateException` в `build()`.
+
 ### 6. Изображения (inline и floating)
 
 ```java
@@ -233,6 +271,15 @@ new ParagraphBuilder()
         .addText(" текст после")
         .build();
 
+// Inline-изображение с размерами в см — через ImageContentBuilder
+// (в абзаце допускается только INLINE; FLOATING → IllegalArgumentException)
+ImageContent inline = ImageContentBuilder.create()
+        .data(Path.of("logo.png"))
+        .widthCm(3).heightCm(3)             // есть также widthMm/widthInches/widthEmu
+        .name("Логотип").altText("Логотип компании")
+        .build();
+new ParagraphBuilder().addImage(inline).build();
+
 // FLOATING-изображение (обтекание) — размеры можно задавать в см
 ImageContent floating = ImageContentBuilder.create()
         .data(Path.of("photo.png"))
@@ -241,6 +288,11 @@ ImageContent floating = ImageContentBuilder.create()
         .wrapType(WrapType.SQUARE)
         .build();
 ```
+
+Размеры задаются в любой единице (`widthEmu`/`widthCm`/`widthMm`/`widthInches`,
+аналогично для высоты); обе стороны обязательны, автопропорций нет.
+Визуальный пример: `mvn test -Dtest=ImageContentIntegrationTest` создаёт
+DOCX с inline, floating и смешанным расположением.
 
 ### 7. Списки (нумерованные / маркированные)
 
@@ -380,6 +432,8 @@ ParagraphContent p = new ParagraphBuilder()
 
 ### 12. Разметка текста и специальные символы
 
+#### 12.1 Декларативная разметка `textMarkup`
+
 ```java
 new ParagraphBuilder()
         .textMarkup("{+b}Жирный{/b} и {+i}курсив{/i}")
@@ -388,10 +442,63 @@ new ParagraphBuilder()
         .build();
 ```
 
-`textMarkup` разбирает строку с тегами `{+b}…{/b}`, `{+i}…{/i}`,
-`{+u}…{/u}`, `{+s}…{/s}`, `{+sub}`, `{+sup}`, `{+color=RRGGBB}`,
-`{+size=NN}` и специальные символы (`{nbsp}`, `{mdash}` и т.д.).
-Ошибки разметки — `IllegalArgumentException`.
+`textMarkup` разбирает строку с тегами форматирования (закрывающий тег —
+`{/имя}`; теги вкладываются, стиль фрагмента — объединение всех открытых):
+
+| Разметка | Значение |
+|---|---|
+| `{+b}…{/b}`, `{+i}`, `{+u}`, `{+s}` | жирный, курсив, подчёркнутый, зачёркнутый |
+| `{+sub}…{/sub}`, `{+sup}…{/sup}` | нижний / верхний индекс |
+| `{+color=RRGGBB}…{/color}` | цвет текста |
+| `{+size=NN}…{/size}` | размер шрифта (пункты) |
+| `{nbsp}`, `{nbhyph}`, `{mdash}`, `{ndash}`, `{ensp}`, `{emsp}`, `{thinsp}` | именованные спецсимволы |
+| `{u+XXXX}` | символ по code point (1–6 HEX-цифр, `0x20–0x10FFFF`) |
+| `{{` и `}}` | литеральные `{` и `}` |
+
+Ошибки разметки (незакрытый/неизвестный тег, неверный цвет или размер,
+невалидный HEX) — `IllegalArgumentException`.
+
+#### 12.2 Именованные спецсимволы
+
+```java
+// Неразрывный дефис: слово не разрывается переносом
+new ParagraphBuilder()
+        .textMarkup("Кто{nbhyph}то — неразрывный дефис")
+        .build();
+
+// Или через enum, без разметки
+new ParagraphBuilder()
+        .addSpecialCharacter(SpecialCharacter.NON_BREAKING_HYPHEN)
+        .build();
+```
+
+Доступные именованные символы (`SpecialCharacter`): `NON_BREAKING_SPACE`
+(`{nbsp}`), `NON_BREAKING_HYPHEN` (`{nbhyph}`), `EM_DASH` (`{mdash}`),
+`EN_DASH` (`{ndash}`), `EM_SPACE` (`{emsp}`), `EN_SPACE` (`{ensp}`),
+`THIN_SPACE` (`{thinsp}`), а также ZWSP/ZWNJ/ZWJ и разделители строк
+(последние три — только через `addSpecialCharacter`/`addUnicode`).
+
+#### 12.3 Юникод-escape `{u+XXXX}`
+
+Escape вставляет **любой** печатный символ Юникода — в том числе тот, которого
+нет в `SpecialCharacter` (мягкий перенос, ZWSP) и тот, что лежит вне BMP:
+
+```java
+new ParagraphBuilder()
+        .textMarkup("сло{u+00AD}во")        // мягкий перенос (U+00AD)
+        .textMarkup("текст{u+200B}без пробела") // zero-width space (U+200B)
+        .textMarkup("эмодзи {u+1F600}")     // символ вне BMP (суррогатная пара)
+        .textMarkup("не{u+2011}разрывный")  // то же, что {nbhyph}
+        .build();
+```
+
+Правила: префикс `u+` или `U+`, 1–6 шестнадцатеричных цифр, допустимый
+диапазон `0x20–0x10FFFF` (управляющие символы и суррогаты отклоняются —
+`IllegalArgumentException`). Именованные ключи остаются предпочтительным
+путём для частых символов, `{u+…}` — escape для редких.
+
+Витрина всех возможностей разметки: `mvn test -Dtest=TextMarkupShowcaseTest`
+создаёт `target/test-docs/text-markup-showcase.docx`.
 
 ### 13. Номер страницы в потоке абзаца и межстрочный интервал
 
@@ -508,6 +615,7 @@ builder.language(new DocumentLanguage("ru-RU", "zh-CN", "ar-SA"));
 ```bash
 mvn test                                        # все тесты
 mvn test -Dtest=DemoDocumentTest                # демо-документ → target/test-docs/demo.docx
+mvn test -Dtest=TextMarkupShowcaseTest          # витрина разметки → target/test-docs/text-markup-showcase.docx
 mvn package -DskipTests                         # собрать jar
 ```
 
